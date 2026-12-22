@@ -1,0 +1,14 @@
+\set ON_ERROR_STOP on
+-- 由迁移管理员传入独立的非继承、非所有者角色：psql -v runtime_role=... -f 本文件。
+-- 运行角色不得继承迁移角色或表所有者权限；连接数据库权限由部署方单独管理。
+BEGIN;
+REVOKE ALL ON SCHEMA workflow_definition FROM PUBLIC;
+GRANT USAGE ON SCHEMA workflow_definition TO :"runtime_role";
+GRANT SELECT, INSERT ON workflow_definition.workflow_definition TO :"runtime_role";
+GRANT UPDATE (draft_revision, draft_definition, draft_layout, draft_digest, next_version_no, updated_by, updated_at)
+    ON workflow_definition.workflow_definition TO :"runtime_role";
+GRANT SELECT, INSERT ON workflow_definition.workflow_version TO :"runtime_role";
+GRANT SELECT, INSERT ON workflow_definition.definition_operation TO :"runtime_role";
+GRANT UPDATE (state, attempt_count, next_retry_at, updated_at, downstream_ref)
+    ON workflow_definition.definition_operation TO :"runtime_role";
+COMMIT;

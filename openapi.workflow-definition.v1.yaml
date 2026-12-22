@@ -1,0 +1,437 @@
+openapi: 3.1.0
+info:
+  title: 开悟 Workflow Definition internal API
+  version: 1.0.0-review
+  description: 评审契约。各对象按调用方当前权限过滤；受理发布意图不等于环境生效。
+security: [{ServiceBearer: []}]
+x-managed-draft-pilot:
+  operations: [listWorkflowDefinitions, getWorkflowDraft, replaceWorkflowDraft]
+  description: >-
+    W1 隔离入口仅接收已固定对端的控制面 TLS 1.3 客户端证书。
+    Bearer 由 Identity 签发的 service_token、点号、delegation 拼接，受众为 workflow-definition-management。
+    Definition 使用独立客户端证书在线核对当前员工会话和路由操作，再向对象权限权威核对当前动作。
+    无权威时拒绝，认证结果不承诺任何流程可见或可写；禁用默认监听。
+paths:
+  /internal/v1/workflow-definitions:
+    parameters: [{$ref: '#/components/parameters/RequestID'}, {$ref: '#/components/parameters/TraceParent'}, {$ref: '#/components/parameters/TraceState'}]
+    post:
+      operationId: createWorkflowDefinition
+      parameters: [{$ref: '#/components/parameters/Key'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Create'}}}
+      responses:
+        '201':
+          description: 创建初始草稿与回执
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}, ETag: {$ref: '#/components/headers/ETag'}, Location: {$ref: '#/components/headers/Location'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/CreateEnvelope'}}}
+        default: {$ref: '#/components/responses/Error'}
+    get:
+      operationId: listWorkflowDefinitions
+      parameters:
+        - {name: owner_ref, in: query, schema: {$ref: '#/components/schemas/Ref'}}
+        - {name: status, in: query, schema: {enum: [ACTIVE, ARCHIVED], default: ACTIVE}}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: 按最近更新时间倒序的可见定义
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/DefinitionPage'}}}
+        default: {$ref: '#/components/responses/Error'}
+  /internal/v1/workflow-definitions/{workflow_id}:
+    parameters: [{$ref: '#/components/parameters/Workflow'}, {$ref: '#/components/parameters/RequestID'}, {$ref: '#/components/parameters/TraceParent'}, {$ref: '#/components/parameters/TraceState'}]
+    get:
+      operationId: getWorkflowDefinition
+      responses:
+        '200':
+          description: 定义元数据
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/SummaryEnvelope'}}}
+        default: {$ref: '#/components/responses/Error'}
+  /internal/v1/workflow-definitions/{workflow_id}/draft:
+    parameters: [{$ref: '#/components/parameters/Workflow'}, {$ref: '#/components/parameters/RequestID'}, {$ref: '#/components/parameters/TraceParent'}, {$ref: '#/components/parameters/TraceState'}]
+    get:
+      operationId: getWorkflowDraft
+      responses:
+        '200':
+          description: 当前草稿
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}, ETag: {$ref: '#/components/headers/ETag'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/DraftEnvelope'}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: replaceWorkflowDraft
+      parameters: [{$ref: '#/components/parameters/Key'}, {$ref: '#/components/parameters/Match'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Save'}}}
+      responses:
+        '200':
+          description: 原子保存（同键重放返回原修订）
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}, ETag: {$ref: '#/components/headers/ETag'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/SaveEnvelope'}}}
+        '412': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /internal/v1/workflow-definitions/{workflow_id}/validations:
+    parameters: [{$ref: '#/components/parameters/Workflow'}, {$ref: '#/components/parameters/RequestID'}, {$ref: '#/components/parameters/TraceParent'}, {$ref: '#/components/parameters/TraceState'}]
+    post:
+      operationId: validateWorkflowDraft
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Validate'}}}
+      responses:
+        '200':
+          description: 当前指定修订的图诊断；valid=false 不是传输错误
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/ValidationEnvelope'}}}
+        '503': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /internal/v1/workflow-definitions/{workflow_id}/versions:
+    parameters: [{$ref: '#/components/parameters/Workflow'}, {$ref: '#/components/parameters/RequestID'}, {$ref: '#/components/parameters/TraceParent'}, {$ref: '#/components/parameters/TraceState'}]
+    post:
+      operationId: createWorkflowVersion
+      parameters: [{$ref: '#/components/parameters/Key'}, {$ref: '#/components/parameters/Match'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Seal'}}}
+      responses:
+        '201':
+          description: 封存指定修订为不可变快照
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}, Location: {$ref: '#/components/headers/Location'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/SealEnvelope'}}}
+        '409': {$ref: '#/components/responses/Error'}
+        '412': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+    get:
+      operationId: listWorkflowVersions
+      parameters:
+        - {name: purpose, in: query, schema: {$ref: '#/components/schemas/Purpose'}}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: 可见版本摘要，按版本号倒序
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/VersionPage'}}}
+        default: {$ref: '#/components/responses/Error'}
+  /internal/v1/workflow-definitions/{workflow_id}/versions/{version_id}:
+    parameters: [{$ref: '#/components/parameters/Workflow'}, {$ref: '#/components/parameters/Version'}, {$ref: '#/components/parameters/RequestID'}, {$ref: '#/components/parameters/TraceParent'}, {$ref: '#/components/parameters/TraceState'}]
+    get:
+      operationId: getWorkflowVersion
+      description: 按认证主体分支；Engine 在线 VERSION_READ，Governance 仅 DEBUG 调试受理；生产适配未完成前拒绝。
+      parameters:
+        - name: X-Workflow-Dispatch-Grant
+          in: header
+          required: false
+          description: Engine 必填，其它主体不得传入；原派发引用，不是凭据。
+          schema: {type: string, minLength: 1, maxLength: 1024, pattern: '^[^\s,]+$'}
+      responses:
+        '200':
+          description: BFF 完整版本；Engine 不含布局；Governance 仅元数据及依赖清单。
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - {$ref: '#/components/schemas/VersionEnvelope'}
+                  - {$ref: '#/components/schemas/DebugProjectionEnvelope'}
+        '404': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /internal/v1/workflow-definitions/{workflow_id}/versions/{version_id}/publications:
+    parameters: [{$ref: '#/components/parameters/Workflow'}, {$ref: '#/components/parameters/Version'}, {$ref: '#/components/parameters/RequestID'}, {$ref: '#/components/parameters/TraceParent'}, {$ref: '#/components/parameters/TraceState'}]
+    post:
+      operationId: submitWorkflowPublication
+      parameters: [{$ref: '#/components/parameters/Key'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Publish'}}}
+      responses:
+        '202':
+          description: 发布意图已在本库持久化，Location 指向本域回执
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}, Location: {$ref: '#/components/headers/Location'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/ReceiptEnvelope'}}}
+        '409': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /internal/v1/workflow-definition-operations/{operation_id}:
+    parameters:
+      - {name: operation_id, in: path, required: true, schema: {$ref: '#/components/schemas/UUID'}}
+      - {$ref: '#/components/parameters/RequestID'}
+      - {$ref: '#/components/parameters/TraceParent'}
+      - {$ref: '#/components/parameters/TraceState'}
+    get:
+      operationId: getWorkflowDefinitionOperation
+      responses:
+        '200':
+          description: 本域回执；下游确认并非发布生效
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/ReceiptEnvelope'}}}
+        default: {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    ServiceBearer: {type: http, scheme: bearer, description: 受信服务凭据与按用途绑定的员工或任务委托}
+  parameters:
+    RequestID: {name: X-Request-ID, in: header, required: false, schema: {type: string, maxLength: 128}, description: 调用方请求标识，缺失或不合法则生成新值}
+    TraceParent: {name: traceparent, in: header, required: false, schema: {type: string}, description: W3C 父上下文，有效时接续 Trace ID 并生成本跳 Span ID，否则创建新链}
+    TraceState: {name: tracestate, in: header, required: false, schema: {type: string}, description: 仅随有效父上下文处理，本评审实现无批准供应商状态处理器故不透传}
+    Key: {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 1, maxLength: 256}}
+    Match: {name: If-Match, in: header, required: true, schema: {type: string}, description: 草稿的单个强 ETag}
+    Workflow: {name: workflow_id, in: path, required: true, schema: {$ref: '#/components/schemas/UUID'}}
+    Version: {name: version_id, in: path, required: true, schema: {$ref: '#/components/schemas/UUID'}}
+    Limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+    Cursor: {name: cursor, in: query, schema: {type: string}, description: 与作用域及筛选绑定的不透明游标}
+  headers:
+    ETag: {schema: {type: string}, description: 草稿的强实体标签}
+    Location: {schema: {type: string, format: uri-reference}}
+    RequestID: {schema: {type: string}, description: 当前请求的追踪标识}
+  responses:
+    Error:
+      description: 平台业务错误。400001/2/3 格式或参数；401001 凭据；403001 授权；404001/2 不可见或版本不存在；409001/2 状态或原键冲突；412001 条件失败；500001 服务异常；503002/3 依赖不可用。
+      headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code, message, data]
+            properties: {code: {type: integer}, message: {type: string}, data: {type: 'null'}}
+  schemas:
+    UUID: {type: string, format: uuid}
+    Ref: {type: string, minLength: 1, maxLength: 256}
+    Decimal: {type: string, pattern: '^[1-9][0-9]*$'}
+    Digest: {type: string, pattern: '^sha256:[a-f0-9]{64}$'}
+    Date: {type: string, format: date-time}
+    Purpose: {enum: [DEBUG, RELEASE_CANDIDATE]}
+    Mode: {enum: [DEBUG, RELEASE]}
+    Envelope:
+      type: object
+      required: [code, message, data]
+      properties: {code: {const: 0}, message: {const: success}}
+    Page:
+      type: object
+      required: [items, next_cursor]
+      properties: {next_cursor: {type: [string, 'null']}}
+    Field:
+      type: object
+      additionalProperties: false
+      required: [type]
+      properties:
+        type: {enum: [string, integer, number, boolean, object, array]}
+        required: {type: boolean}
+        nullable: {type: boolean}
+    Binding:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [var]
+          properties: {var: {type: array, minItems: 2, maxItems: 2, items: {type: string, minLength: 1}}}
+        - type: object
+          additionalProperties: false
+          required: [literal]
+          properties: {literal: {}}
+    Node:
+      type: object
+      additionalProperties: false
+      required: [id, type, node_version]
+      properties:
+        id: {type: string, minLength: 1}
+        type: {type: string, minLength: 1}
+        node_version: {type: string, minLength: 1}
+        inputs: {type: object, additionalProperties: {$ref: '#/components/schemas/Binding'}}
+        outputs: {type: object, additionalProperties: {$ref: '#/components/schemas/Binding'}}
+        config: {type: object}
+        timeout_ms: {type: integer, minimum: 1}
+        error_policy: {type: object}
+        container: {type: object}
+        resource_ref:
+          type: object
+          additionalProperties: false
+          required: [resource_id, version, action]
+          properties: {resource_id: {type: string}, version: {type: string}, action: {type: string}}
+    Edge:
+      type: object
+      additionalProperties: false
+      required: [source, target]
+      properties: {source: {type: string}, target: {type: string}, source_port: {type: string}, target_port: {type: string}}
+    DSL:
+      type: object
+      additionalProperties: false
+      required: [schema_version, inputs, outputs, policy, nodes, edges]
+      properties:
+        schema_version: {const: '1.0'}
+        workflow_id: {$ref: '#/components/schemas/UUID'}
+        inputs: {type: object, additionalProperties: {$ref: '#/components/schemas/Field'}}
+        outputs: {type: object, additionalProperties: {$ref: '#/components/schemas/Field'}}
+        policy: {type: object}
+        nodes: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/Node'}}
+        edges: {type: array, maxItems: 2500, items: {$ref: '#/components/schemas/Edge'}}
+    Layout:
+      type: object
+      additionalProperties: false
+      properties:
+        nodes:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: false
+            required: [x, y]
+            properties:
+              x: {type: number}
+              y: {type: number}
+              width: {type: number, exclusiveMinimum: 0}
+              height: {type: number, exclusiveMinimum: 0}
+              collapsed: {type: boolean}
+        viewport:
+          type: object
+          additionalProperties: false
+          required: [x, y, zoom]
+          properties: {x: {type: number}, y: {type: number}, zoom: {type: number, exclusiveMinimum: 0}}
+    Create:
+      type: object
+      additionalProperties: false
+      required: [name, owner_ref, initial_dsl]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 256}
+        owner_ref: {$ref: '#/components/schemas/Ref'}
+        initial_dsl: {allOf: [{$ref: '#/components/schemas/DSL'}, {not: {required: [workflow_id]}}]}
+        layout: {$ref: '#/components/schemas/Layout'}
+    Save:
+      type: object
+      additionalProperties: false
+      required: [dsl, layout]
+      properties:
+        dsl: {allOf: [{$ref: '#/components/schemas/DSL'}, {required: [workflow_id]}]}
+        layout: {$ref: '#/components/schemas/Layout'}
+    Validate:
+      type: object
+      additionalProperties: false
+      required: [revision, mode]
+      properties: {revision: {$ref: '#/components/schemas/Decimal'}, mode: {$ref: '#/components/schemas/Mode'}}
+    Seal:
+      type: object
+      additionalProperties: false
+      required: [revision, purpose]
+      properties: {revision: {$ref: '#/components/schemas/Decimal'}, purpose: {$ref: '#/components/schemas/Purpose'}}
+    Publish:
+      type: object
+      additionalProperties: false
+      required: [reason, release_target_ref]
+      properties: {reason: {type: string, minLength: 1, maxLength: 4096}, release_target_ref: {$ref: '#/components/schemas/Ref'}}
+    Summary:
+      type: object
+      required: [workflow_id, name, owner_ref, status, updated_at]
+      properties:
+        workflow_id: {$ref: '#/components/schemas/UUID'}
+        name: {type: string}
+        owner_ref: {$ref: '#/components/schemas/Ref'}
+        status: {enum: [ACTIVE, ARCHIVED]}
+        updated_at: {$ref: '#/components/schemas/Date'}
+    Draft:
+      allOf:
+        - {$ref: '#/components/schemas/Summary'}
+        - type: object
+          required: [dsl, layout, revision, draft_digest]
+          properties:
+            dsl: {$ref: '#/components/schemas/DSL'}
+            layout: {$ref: '#/components/schemas/Layout'}
+            revision: {$ref: '#/components/schemas/Decimal'}
+            draft_digest: {$ref: '#/components/schemas/Digest'}
+    VersionSummary:
+      type: object
+      required: [workflow_id, version_id, version_no, source_revision, purpose, definition_digest, manifest_digest, created_at]
+      properties:
+        workflow_id: {$ref: '#/components/schemas/UUID'}
+        version_id: {$ref: '#/components/schemas/UUID'}
+        version_no: {$ref: '#/components/schemas/Decimal'}
+        source_revision: {$ref: '#/components/schemas/Decimal'}
+        purpose: {$ref: '#/components/schemas/Purpose'}
+        definition_digest: {$ref: '#/components/schemas/Digest'}
+        manifest_digest: {$ref: '#/components/schemas/Digest'}
+        created_at: {$ref: '#/components/schemas/Date'}
+    Dependency:
+      type: object
+      required: [resource_id, version, action]
+      properties:
+        resource_id: {type: string}
+        version: {type: string}
+        action: {type: string}
+        interface_digest: {$ref: '#/components/schemas/Digest'}
+        artifact_digest: {$ref: '#/components/schemas/Digest'}
+    Version:
+      allOf:
+        - {$ref: '#/components/schemas/VersionSummary'}
+        - type: object
+          required: [dsl, dependency_manifest, engine_compatibility]
+          properties:
+            dsl: {$ref: '#/components/schemas/DSL'}
+            layout: {$ref: '#/components/schemas/Layout'}
+            dependency_manifest: {type: array, items: {$ref: '#/components/schemas/Dependency'}}
+            engine_compatibility:
+              type: object
+              required: [dsl_schema_version, node_registry_revision, engine_contract_major]
+              properties: {dsl_schema_version: {type: string}, node_registry_revision: {type: string}, engine_contract_major: {type: string}}
+    Validation:
+      type: object
+      required: [revision, mode, valid, issues]
+      properties:
+        revision: {$ref: '#/components/schemas/Decimal'}
+        mode: {$ref: '#/components/schemas/Mode'}
+        valid: {type: boolean}
+        issues:
+          type: array
+          items:
+            type: object
+            required: [severity, path, node_id, message]
+            properties: {severity: {enum: [ERROR, WARNING]}, path: {type: string}, node_id: {type: [string, 'null']}, message: {type: string}}
+        dependency_manifest: {type: array, items: {$ref: '#/components/schemas/Dependency'}}
+    Receipt:
+      type: object
+      required: [operation_id, workflow_id, version_id, kind, state, downstream_ref, created_at, updated_at]
+      properties:
+        operation_id: {$ref: '#/components/schemas/UUID'}
+        workflow_id: {$ref: '#/components/schemas/UUID'}
+        version_id: {anyOf: [{$ref: '#/components/schemas/UUID'}, {type: 'null'}]}
+        kind: {enum: [CREATE, SAVE, SEAL, PUBLISH, ARCHIVE]}
+        state: {enum: [PENDING, CONFIRMED, REJECTED, RECONCILING]}
+        downstream_ref: {anyOf: [{$ref: '#/components/schemas/Ref'}, {type: 'null'}]}
+        created_at: {$ref: '#/components/schemas/Date'}
+        updated_at: {$ref: '#/components/schemas/Date'}
+    SummaryEnvelope: {allOf: [{$ref: '#/components/schemas/Envelope'}, {properties: {data: {$ref: '#/components/schemas/Summary'}}}]}
+    DraftEnvelope: {allOf: [{$ref: '#/components/schemas/Envelope'}, {properties: {data: {$ref: '#/components/schemas/Draft'}}}]}
+    VersionEnvelope: {allOf: [{$ref: '#/components/schemas/Envelope'}, {properties: {data: {$ref: '#/components/schemas/Version'}}}]}
+    DebugProjectionEnvelope:
+      allOf:
+        - {$ref: '#/components/schemas/Envelope'}
+        - properties:
+            data:
+              type: object
+              additionalProperties: false
+              required: [version, dependency_manifest]
+              properties:
+                version:
+                  allOf:
+                    - {$ref: '#/components/schemas/VersionSummary'}
+                    - properties: {purpose: {const: DEBUG}}
+                dependency_manifest: {type: array, items: {$ref: '#/components/schemas/Dependency'}}
+    ReceiptEnvelope: {allOf: [{$ref: '#/components/schemas/Envelope'}, {properties: {data: {$ref: '#/components/schemas/Receipt'}}}]}
+    ValidationEnvelope: {allOf: [{$ref: '#/components/schemas/Envelope'}, {properties: {data: {$ref: '#/components/schemas/Validation'}}}]}
+    CreateResult:
+      type: object
+      required: [draft, operation_id]
+      properties: {draft: {$ref: '#/components/schemas/Draft'}, operation_id: {$ref: '#/components/schemas/UUID'}}
+    SaveResult:
+      type: object
+      required: [revision, draft_digest, operation_id]
+      properties:
+        revision: {$ref: '#/components/schemas/Decimal'}
+        draft_digest: {$ref: '#/components/schemas/Digest'}
+        operation_id: {$ref: '#/components/schemas/UUID'}
+    SealResult:
+      type: object
+      required: [version, operation_id]
+      properties: {version: {$ref: '#/components/schemas/VersionSummary'}, operation_id: {$ref: '#/components/schemas/UUID'}}
+    CreateEnvelope: {allOf: [{$ref: '#/components/schemas/Envelope'}, {properties: {data: {$ref: '#/components/schemas/CreateResult'}}}]}
+    SaveEnvelope: {allOf: [{$ref: '#/components/schemas/Envelope'}, {properties: {data: {$ref: '#/components/schemas/SaveResult'}}}]}
+    SealEnvelope: {allOf: [{$ref: '#/components/schemas/Envelope'}, {properties: {data: {$ref: '#/components/schemas/SealResult'}}}]}
+    DefinitionItems: {allOf: [{$ref: '#/components/schemas/Page'}, {properties: {items: {type: array, items: {$ref: '#/components/schemas/Summary'}}}}]}
+    VersionItems: {allOf: [{$ref: '#/components/schemas/Page'}, {properties: {items: {type: array, items: {$ref: '#/components/schemas/VersionSummary'}}}}]}
+    DefinitionPage: {allOf: [{$ref: '#/components/schemas/Envelope'}, {properties: {data: {$ref: '#/components/schemas/DefinitionItems'}}}]}
+    VersionPage: {allOf: [{$ref: '#/components/schemas/Envelope'}, {properties: {data: {$ref: '#/components/schemas/VersionItems'}}}]}
