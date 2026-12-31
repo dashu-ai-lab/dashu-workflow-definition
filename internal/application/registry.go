@@ -3,7 +3,7 @@ package application
 import (
 	"context"
 
-	"kaiwu-ai-workflow-definition/internal/domain"
+	"dashu-ai-workflow-definition/internal/domain"
 )
 
 // NodeRegistryReader 是读取执行域能力的出站端口。必须按当前已验证主体取得目录，

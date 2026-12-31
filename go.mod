@@ -1,4 +1,4 @@
-module kaiwu-ai-workflow-definition
+module dashu-ai-workflow-definition
 
 go 1.24.0
 

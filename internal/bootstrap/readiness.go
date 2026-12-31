@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"time"
 
-	"kaiwu-ai-workflow-definition/internal/domain"
+	"dashu-ai-workflow-definition/internal/domain"
 )
 
 // CheckReady 探测 Definition 专用库；生产宿主还需要真实权威拥有者的就绪结果。

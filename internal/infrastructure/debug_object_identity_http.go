@@ -10,7 +10,7 @@ import (
 	"net/url"
 	"time"
 
-	"kaiwu-ai-workflow-definition/internal/domain"
+	"dashu-ai-workflow-definition/internal/domain"
 )
 
 const debugObjectIdentityAudience = "workflow-debug-object-authority"

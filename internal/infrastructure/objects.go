@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"kaiwu-ai-workflow-definition/internal/domain"
+	"dashu-ai-workflow-definition/internal/domain"
 )
 
 const definitions = `workflow_definition.workflow_definition`

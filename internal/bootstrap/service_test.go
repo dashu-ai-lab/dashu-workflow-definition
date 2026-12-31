@@ -14,9 +14,9 @@ import (
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 
-	"kaiwu-ai-workflow-definition/internal/application"
-	"kaiwu-ai-workflow-definition/internal/bootstrap"
-	"kaiwu-ai-workflow-definition/internal/domain"
+	"dashu-ai-workflow-definition/internal/application"
+	"dashu-ai-workflow-definition/internal/bootstrap"
+	"dashu-ai-workflow-definition/internal/domain"
 )
 
 type authority struct{}
@@ -137,7 +137,7 @@ func testDB(t *testing.T) *sql.DB {
 	if err = db.QueryRow(`SELECT current_database()`).Scan(&database); err != nil {
 		t.Fatal(err)
 	}
-	if database != "kaiwu_workflow_definition_test" {
+	if database != "dashu_workflow_definition_test" {
 		t.Fatal("requires isolated test database")
 	}
 	// 测试允许重复运行，只在专用测试库的事务数据上做明确清理。

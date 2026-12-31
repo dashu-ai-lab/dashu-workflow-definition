@@ -4,8 +4,8 @@ import (
 	"errors"
 	"net/http"
 
-	"kaiwu-ai-workflow-definition/internal/application"
-	"kaiwu-ai-workflow-definition/internal/domain"
+	"dashu-ai-workflow-definition/internal/application"
+	"dashu-ai-workflow-definition/internal/domain"
 )
 
 // command 集中处理写接口的通用头、严格解码和原回执响应。

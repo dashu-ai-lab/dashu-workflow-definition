@@ -19,10 +19,10 @@ import (
 
 	"go.opentelemetry.io/otel/trace"
 
-	"kaiwu-ai-workflow-definition/internal/application"
-	"kaiwu-ai-workflow-definition/internal/domain"
-	"kaiwu-ai-workflow-definition/internal/infrastructure"
-	"kaiwu-ai-workflow-definition/internal/transport"
+	"dashu-ai-workflow-definition/internal/application"
+	"dashu-ai-workflow-definition/internal/domain"
+	"dashu-ai-workflow-definition/internal/infrastructure"
+	"dashu-ai-workflow-definition/internal/transport"
 )
 
 // Runtime 区分 HTTP 调用入口与可由部署调度的发布恢复用例。

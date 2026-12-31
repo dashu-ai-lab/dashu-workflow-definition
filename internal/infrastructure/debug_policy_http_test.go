@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"kaiwu-ai-workflow-definition/internal/application"
-	"kaiwu-ai-workflow-definition/internal/domain"
+	"dashu-ai-workflow-definition/internal/application"
+	"dashu-ai-workflow-definition/internal/domain"
 )
 
 type debugObjectCredentialFunc func(context.Context, string, domain.Scope, string, string, string) (string, error)

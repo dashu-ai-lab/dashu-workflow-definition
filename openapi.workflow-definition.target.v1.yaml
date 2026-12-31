@@ -1,0 +1,3900 @@
+# 定版目标契约，未接线；既有基础 OpenAPI 保持不变。
+openapi: 3.1.0
+info:
+  title: 大树 Workflow Definition API（定版目标契约）
+  version: 1.1.0
+  description: 对应《大树 Workflow Definition API 接口详细设计》正式版 V1.0 §2B，作为实现与联调基线；不替换 W1，不表示路由已接线或上线验收通过。
+security:
+- ServiceBearer: []
+x-managed-draft-pilot:
+  operations:
+  - listWorkflowDefinitions
+  - getWorkflowDraft
+  - replaceWorkflowDraft
+  description: W1 隔离入口仅接收已固定对端的控制面 TLS 1.3 客户端证书。 Bearer 由 Identity 签发的 service_token、点号、delegation 拼接，受众为 workflow-definition-management。
+    Definition 使用独立客户端证书在线核对当前员工会话和路由操作，再向对象权限权威核对当前动作。 无权威时拒绝，认证结果不承诺任何流程可见或可写；禁用默认监听。
+paths:
+  /internal/v1/workflow-definitions:
+    parameters:
+    - $ref: '#/components/parameters/RequestID'
+    - $ref: '#/components/parameters/TraceParent'
+    - $ref: '#/components/parameters/TraceState'
+    post:
+      operationId: createWorkflowDefinition
+      parameters:
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Create'
+      responses:
+        '201':
+          description: 创建初始草稿与回执
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateEnvelope'
+        default:
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+    get:
+      operationId: listWorkflowDefinitions
+      parameters:
+      - name: owner_ref
+        in: query
+        schema:
+          $ref: '#/components/schemas/Ref'
+      - name: status
+        in: query
+        schema:
+          enum:
+          - ACTIVE
+          - ARCHIVED
+          default: ACTIVE
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - name: space_id
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: 按最近更新时间倒序的可见定义
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DefinitionPage'
+        default:
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+  /internal/v1/workflow-definitions/{workflow_id}:
+    parameters:
+    - $ref: '#/components/parameters/Workflow'
+    - $ref: '#/components/parameters/RequestID'
+    - $ref: '#/components/parameters/TraceParent'
+    - $ref: '#/components/parameters/TraceState'
+    get:
+      operationId: getWorkflowDefinition
+      responses:
+        '200':
+          description: 定义元数据
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SummaryEnvelope'
+        default:
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+  /internal/v1/workflow-definitions/{workflow_id}/draft:
+    parameters:
+    - $ref: '#/components/parameters/Workflow'
+    - $ref: '#/components/parameters/RequestID'
+    - $ref: '#/components/parameters/TraceParent'
+    - $ref: '#/components/parameters/TraceState'
+    get:
+      operationId: getWorkflowDraft
+      responses:
+        '200':
+          description: 当前草稿
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftEnvelope'
+        default:
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+    put:
+      operationId: replaceWorkflowDraft
+      parameters:
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Save'
+      responses:
+        '200':
+          description: 原子保存（同键重放返回原修订）
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaveEnvelope'
+        '412':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+  /internal/v1/workflow-definitions/{workflow_id}/validations:
+    parameters:
+    - $ref: '#/components/parameters/Workflow'
+    - $ref: '#/components/parameters/RequestID'
+    - $ref: '#/components/parameters/TraceParent'
+    - $ref: '#/components/parameters/TraceState'
+    post:
+      operationId: validateWorkflowDraft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Validate'
+      responses:
+        '200':
+          description: 当前指定修订的图诊断；valid=false 不是传输错误
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationEnvelope'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+  /internal/v1/workflow-definitions/{workflow_id}/versions:
+    parameters:
+    - $ref: '#/components/parameters/Workflow'
+    - $ref: '#/components/parameters/RequestID'
+    - $ref: '#/components/parameters/TraceParent'
+    - $ref: '#/components/parameters/TraceState'
+    post:
+      operationId: createWorkflowVersion
+      parameters:
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Seal'
+      responses:
+        '201':
+          description: 封存指定修订为不可变快照
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SealEnvelope'
+        '409':
+          $ref: '#/components/responses/Error'
+        '412':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+    get:
+      operationId: listWorkflowVersions
+      parameters:
+      - name: purpose
+        in: query
+        schema:
+          $ref: '#/components/schemas/Purpose'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: 可见版本摘要，按版本号倒序
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VersionPage'
+        default:
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+  /internal/v1/workflow-definitions/{workflow_id}/versions/{version_id}:
+    parameters:
+    - $ref: '#/components/parameters/Workflow'
+    - $ref: '#/components/parameters/Version'
+    - $ref: '#/components/parameters/RequestID'
+    - $ref: '#/components/parameters/TraceParent'
+    - $ref: '#/components/parameters/TraceState'
+    get:
+      operationId: getWorkflowVersion
+      # 先验真并确定授权链，不从请求头推断角色；头名不区分大小写。待联签治理视图见文档根 x-w1-joint-review。
+      x-request-header-requirements:
+        BFF:
+          required: []
+          forbidden: [X-Workflow-Dispatch-Grant, X-Workflow-Task-ID, X-Workflow-Attempt-ID, X-Workflow-Run-ID, X-Workflow-Execution-Epoch, X-Workflow-Version-View]
+          response: VersionEnvelope
+        TASK_DEBUG_PROJECTION:
+          required: []
+          forbidden: [X-Workflow-Dispatch-Grant, X-Workflow-Task-ID, X-Workflow-Attempt-ID, X-Workflow-Run-ID, X-Workflow-Execution-Epoch, X-Workflow-Version-View]
+          response: DebugProjectionEnvelope
+        ENGINE_VERSION_READ:
+          required: [X-Workflow-Dispatch-Grant]
+          forbidden: [X-Workflow-Task-ID, X-Workflow-Attempt-ID, X-Workflow-Run-ID, X-Workflow-Execution-Epoch, X-Workflow-Version-View]
+          response: EngineVersionEnvelope
+          forbidden-data-fields: [layout]
+        ENGINE_EXECUTION_READ:
+          required: [X-Workflow-Task-ID, X-Workflow-Attempt-ID, X-Workflow-Run-ID, X-Workflow-Execution-Epoch]
+          forbidden: [X-Workflow-Dispatch-Grant, X-Workflow-Version-View]
+          response: EngineVersionEnvelope
+          forbidden-data-fields: [layout]
+      x-execution-read-policy:
+        W1: ENGINE_EXECUTION_READ
+        historical-migration: ENGINE_VERSION_READ
+        description: 按受信部署及身份选定，不能由头部选择。原派发到期不影响当前读权，未绑定、撤权、旧纪元、核验不可用或接入未联签时不返回正文。
+      x-request-header-validation: 重复、空值、缺项或混传均拒绝，禁止按缺失字段降级；纪元须在正 int64 范围内。
+      description: >-
+        先按受信部署和认证身份确定分支。Engine 绑定后首次加载、重启和获准恢复重载均使用四个完整执行坐标头（恢复用新纪元），
+        由 Definition 以已验真的 Engine 主体向任务中心在线核验 EXECUTION_READ/VERSION，复核原绑定、档位、双摘要及有效期；计划缓存不替代当前执行读权。
+        旧 VERSION_READ 仅隔离历史迁移链使用原 grant，不得混传或回退。BFF 与历史任务中心 DEBUG 投影不得发送坐标、grant 或视图头。
+        历史任务中心 GET 投影仅供已登记的 1.0 DEBUG 整图滚动兼容；目标调试使用 POST debug-projections，新投影失败、1.1 或任何单节点均不得回退旧 GET。
+        非 Engine 例外仅为 x-w1-joint-review 的待联签任务中心治理视图，使用专用 mTLS 与受众、显式视图和原四坐标；第四头为对账推进纪元，不授执行权。候选未启用。
+      parameters:
+      - name: X-Workflow-Dispatch-Grant
+        in: header
+        required: false
+        description: 仅历史 Engine VERSION_READ 分支；原派发引用，不是凭据。
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          pattern: ^[^\s,]+$
+      - {name: X-Workflow-Task-ID, in: header, required: false, schema: {type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9_.:-]+$'}}
+      - {name: X-Workflow-Attempt-ID, in: header, required: false, schema: {type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9_.:-]+$'}}
+      - {name: X-Workflow-Run-ID, in: header, required: false, schema: {type: string, format: uuid}}
+      - {name: X-Workflow-Execution-Epoch, in: header, required: false, schema: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 19}}
+      responses:
+        '200':
+          description: >-
+            BFF 完整版本；Engine 不含布局；迁移期任务中心旧调用仅返回 1.0 DEBUG 整图投影。
+            通用响应 Schema 只描述路由的联合形状；按已认证调用方选择 x-request-header-requirements 指定的响应 Schema，
+            Engine 必须单独验证 EngineVersionEnvelope，不得仅以联合响应校验通过判定合规。
+          headers: &versionReadHeaders
+            X-Request-ID: {required: true, schema: {type: string, minLength: 1}}
+            Cache-Control: {required: true, schema: {const: no-store}}
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/VersionEnvelope'
+                - $ref: '#/components/schemas/DebugProjectionEnvelope'
+        '400':
+          description: 格式、缺项或值组合非法，包括执行坐标头不完整或混传。
+          headers: *versionReadHeaders
+          content: {application/json: {schema: {allOf: [{$ref: '#/components/schemas/VersionReadProblem'}, {properties: {code: {enum: [400001, 400002, 400003]}}}]}}}
+        '401':
+          description: 未认证、无效或确认过期。
+          headers:
+            <<: *versionReadHeaders
+            WWW-Authenticate: {$ref: '#/components/headers/BearerChallenge'}
+          content: {application/json: {schema: {allOf: [{$ref: '#/components/schemas/VersionReadProblem'}, {properties: {code: {enum: [401001, 401002]}}}]}}}
+        '403':
+          description: 已知拒绝或当前执行资格失效。
+          headers: *versionReadHeaders
+          content: {application/json: {schema: {allOf: [{$ref: '#/components/schemas/VersionReadProblem'}, {properties: {code: {const: 403001}}}]}}}
+        '404':
+          description: 对象隐藏 404001；仅有权披露的确切版本不存在 404002。
+          headers: *versionReadHeaders
+          content: {application/json: {schema: {allOf: [{$ref: '#/components/schemas/VersionReadProblem'}, {properties: {code: {enum: [404001, 404002]}}}]}}}
+        '409':
+          description: 可披露的原绑定或摘要冲突。
+          headers: *versionReadHeaders
+          content: {application/json: {schema: {allOf: [{$ref: '#/components/schemas/VersionReadProblem'}, {properties: {code: {const: 409001}}}]}}}
+        '500':
+          description: 服务内部异常。
+          headers: *versionReadHeaders
+          content: {application/json: {schema: {allOf: [{$ref: '#/components/schemas/VersionReadProblem'}, {properties: {code: {const: 500001}}}]}}}
+        '503':
+          description: 数据、身份、其他权威或系统容量不可用；不返回版本。
+          headers: *versionReadHeaders
+          content: {application/json: {schema: {allOf: [{$ref: '#/components/schemas/VersionReadProblem'}, {properties: {code: {enum: [503001, 503002, 503003, 503004]}}}]}}}
+  /internal/v1/workflow-definitions/{workflow_id}/versions/{version_id}/publications:
+    parameters:
+    - $ref: '#/components/parameters/Workflow'
+    - $ref: '#/components/parameters/Version'
+    - $ref: '#/components/parameters/RequestID'
+    - $ref: '#/components/parameters/TraceParent'
+    - $ref: '#/components/parameters/TraceState'
+    post:
+      operationId: submitWorkflowPublication
+      description: >-
+        新提交只透传确切获批计划由控制面 §77A 披露的 release_target_ref；缺引用不提交。
+        本域与迁入／归档门禁串行检查，在同一事务登记发布在途、原意图及下游键（本域 operation_id）后才返回 202。
+        本域首次响应丢失且未知操作 ID 时，以原键同参重放；已知 ID 则查询原操作，均不重新取引用。
+        受理后以 Definition 专用发布受众、mTLS 和原员工委托投递固化材料到发布宿主唯一写入口。
+        异步委托恢复待联签；已尝试投递而查证受阻时保持 RECONCILING，不换键、不推断拒绝。
+        下游响应不确定时，使用原目标元组、键、环境、绑定和完整原 publication 走私有 lookup，不调用通用操作查询。
+        PENDING 仅保存原下游 ID，公开回执保持 RECONCILING；只有已确认持久受理才绑定交接引用。
+        ABSENT 仅在此前未取得原下游 ID、原键有效、权威账本完整且证实无受理、无批准消费或在途消费，
+        并复验当前授权、原批准和原绑定代次后，才可同键同材料重交。
+      parameters:
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Publish'
+      responses:
+        '202':
+          description: Definition 本域已持久受理提交意图，不代表发布域已消费审批、已受理或已生效；Location 指向 Definition 操作。
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicationIntentAcceptedEnvelope'
+        '409':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+  /internal/v1/workflow-definition-operations/{operation_id}:
+    parameters:
+    - name: operation_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/UUID'
+    - $ref: '#/components/parameters/RequestID'
+    - $ref: '#/components/parameters/TraceParent'
+    - $ref: '#/components/parameters/TraceState'
+    get:
+      operationId: getWorkflowDefinitionOperation
+      responses:
+        '200':
+          description: 本域回执；下游确认并非发布生效
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiptEnvelope'
+        default:
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+  /internal/v1/workflow-spaces/personal:
+    put:
+      operationId: ensurePersonalWorkflowSpace
+      description: BFF 原员工委托；租户员工唯一，重复进入不重复建。
+      parameters:
+      - $ref: '#/components/parameters/RequestID'
+      - $ref: '#/components/parameters/TraceParent'
+      - $ref: '#/components/parameters/TraceState'
+      - $ref: '#/components/parameters/Key'
+      responses:
+        '200':
+          description: 成功；未接通前不得放行。
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - properties:
+                    data:
+                      $ref: '#/components/schemas/Space'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /internal/v1/workflow-spaces:
+    get:
+      operationId: listWorkflowSpaces
+      description: 仅列可见空间，默认 ACTIVE，按更新时间和 ID 倒序。
+      parameters:
+      - $ref: '#/components/parameters/RequestID'
+      - $ref: '#/components/parameters/TraceParent'
+      - $ref: '#/components/parameters/TraceState'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - ACTIVE
+          - ARCHIVED
+          default: ACTIVE
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: 成功；未接通前不得放行。
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - properties:
+                    data:
+                      $ref: '#/components/schemas/SpacePage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createWorkflowSpace
+      description: BFF 原员工委托；企业创建权，事务内创建共享空间和首位管理员。
+      parameters:
+      - $ref: '#/components/parameters/RequestID'
+      - $ref: '#/components/parameters/TraceParent'
+      - $ref: '#/components/parameters/TraceState'
+      - $ref: '#/components/parameters/Key'
+      responses:
+        '201':
+          description: 成功；未接通前不得放行。
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - properties:
+                    data:
+                      $ref: '#/components/schemas/Space'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - name
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 256
+                description:
+                  type: string
+                  maxLength: 1024
+  /internal/v1/workflow-spaces/{space_id}:
+    get:
+      operationId: getWorkflowSpace
+      description: 按当前权限查空间；归档记录仅授权管理员可见。
+      parameters:
+      - $ref: '#/components/parameters/RequestID'
+      - $ref: '#/components/parameters/TraceParent'
+      - $ref: '#/components/parameters/TraceState'
+      - name: space_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: 成功；未接通前不得放行。
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - properties:
+                    data:
+                      $ref: '#/components/schemas/Space'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: updateWorkflowSpace
+      description: 管理员，校验空间强 ETag；说明空串表示清除。
+      parameters:
+      - $ref: '#/components/parameters/RequestID'
+      - $ref: '#/components/parameters/TraceParent'
+      - $ref: '#/components/parameters/TraceState'
+      - name: space_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      responses:
+        '200':
+          description: 成功；未接通前不得放行。
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - properties:
+                    data:
+                      $ref: '#/components/schemas/Space'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        '412':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 256
+                description:
+                  type: string
+                  maxLength: 1024
+              minProperties: 1
+  /internal/v1/workflow-spaces/{space_id}/archives:
+    post:
+      operationId: archiveWorkflowSpace
+      description: 管理员；与新建和迁入互斥，发布或任务权威不明时拒绝。
+      parameters:
+      - $ref: '#/components/parameters/RequestID'
+      - $ref: '#/components/parameters/TraceParent'
+      - $ref: '#/components/parameters/TraceState'
+      - name: space_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      responses:
+        '200':
+          description: 成功；未接通前不得放行。
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - properties:
+                    data:
+                      $ref: '#/components/schemas/Space'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/LifecycleConflict'
+        '503':
+          $ref: '#/components/responses/Error'
+        '412':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1024
+  /internal/v1/workflow-spaces/{space_id}/members:
+    get:
+      operationId: listWorkflowSpaceMembers
+      description: 管理员；按成员引用升序，游标绑定空间修订。
+      parameters:
+      - $ref: '#/components/parameters/RequestID'
+      - $ref: '#/components/parameters/TraceParent'
+      - $ref: '#/components/parameters/TraceState'
+      - name: space_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: 成功；未接通前不得放行。
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - properties:
+                    data:
+                      $ref: '#/components/schemas/MemberPage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: addWorkflowSpaceMember
+      description: 管理员；员工须属于本企业且有效，禁止重复成员关系。
+      parameters:
+      - $ref: '#/components/parameters/RequestID'
+      - $ref: '#/components/parameters/TraceParent'
+      - $ref: '#/components/parameters/TraceState'
+      - name: space_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      responses:
+        '201':
+          description: 成功；未接通前不得放行。
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Location:
+              required: true
+              schema:
+                type: string
+                pattern: ^/internal/v1/workflow-spaces/[^/?#]+/members/[^/?#]+$
+              description: 新建资源的精确 URI，按路径段编码；不指向列表、操作或代理内部地址。
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - properties:
+                    data:
+                      $ref: '#/components/schemas/Member'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        '412':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - member_ref
+              - role
+              properties:
+                member_ref:
+                  $ref: '#/components/schemas/Ref'
+                role:
+                  type: string
+                  enum:
+                  - ADMIN
+                  - EDITOR
+                  - RUNNER
+  /internal/v1/workflow-spaces/{space_id}/members/{member_ref}:
+    patch:
+      operationId: updateWorkflowSpaceMemberRole
+      description: 管理员；不允许降低最后一名有效管理员。
+      parameters:
+      - $ref: '#/components/parameters/RequestID'
+      - $ref: '#/components/parameters/TraceParent'
+      - $ref: '#/components/parameters/TraceState'
+      - name: space_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: member_ref
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Ref'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      responses:
+        '200':
+          description: 成功；未接通前不得放行。
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - properties:
+                    data:
+                      $ref: '#/components/schemas/Member'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        '412':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - role
+              properties:
+                role:
+                  type: string
+                  enum:
+                  - ADMIN
+                  - EDITOR
+                  - RUNNER
+    delete:
+      operationId: removeWorkflowSpaceMember
+      description: 管理员；不得移除最后一名有效管理员。
+      parameters:
+      - $ref: '#/components/parameters/RequestID'
+      - $ref: '#/components/parameters/TraceParent'
+      - $ref: '#/components/parameters/TraceState'
+      - name: space_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: member_ref
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Ref'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      responses:
+        '200':
+          description: 成功；未接通前不得放行。
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - properties:
+                    data:
+                      $ref: '#/components/schemas/Space'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        '412':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /internal/v1/workflow-spaces/{space_id}/departures:
+    post:
+      operationId: leaveWorkflowSpace
+      description: 当前成员主动退出；最后一名有效管理员须先交接，不返回失权详情。
+      parameters:
+      - $ref: '#/components/parameters/RequestID'
+      - $ref: '#/components/parameters/TraceParent'
+      - $ref: '#/components/parameters/TraceState'
+      - name: space_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      responses:
+        '200':
+          description: 成功；未接通前不得放行。
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - properties:
+                    data:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - space_id
+                      properties:
+                        space_id:
+                          $ref: '#/components/schemas/UUID'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        '412':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /internal/v1/workflow-definitions/{workflow_id}/space-transfers:
+    post:
+      operationId: transferWorkflowToSharedSpace
+      description: >-
+        个人迁入共享，须有源转移权和目标接收权。Definition 在生命周期门禁内，按草稿强 ETag 所绑定的修订，
+        权威核对已绑定资源和工具动作在目标空间可授权，提交时复核修订。明确不可授权返回 409001；
+        无法确认返回 503002/503003 并保留原意图对账。均不更新归属，不自动改绑，不复制 ID、历史或资源权限。
+      parameters:
+      - $ref: '#/components/parameters/RequestID'
+      - $ref: '#/components/parameters/TraceParent'
+      - $ref: '#/components/parameters/TraceState'
+      - $ref: '#/components/parameters/Workflow'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      responses:
+        '200':
+          description: 成功；未接通前不得放行。
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - properties:
+                    data:
+                      $ref: '#/components/schemas/Draft'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/LifecycleConflict'
+        '503':
+          $ref: '#/components/responses/Error'
+        '412':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - target_space_id
+              properties:
+                target_space_id:
+                  $ref: '#/components/schemas/UUID'
+  /internal/v1/workflow-definitions/{workflow_id}/archives:
+    post:
+      operationId: archiveWorkflowDefinition
+      description: 工作流归档权；草稿强 ETag，无生效发布或在途调试、发布；不代替撤销。
+      parameters:
+      - $ref: '#/components/parameters/RequestID'
+      - $ref: '#/components/parameters/TraceParent'
+      - $ref: '#/components/parameters/TraceState'
+      - $ref: '#/components/parameters/Workflow'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      responses:
+        '200':
+          description: 成功；未接通前不得放行。
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - properties:
+                    data:
+                      $ref: '#/components/schemas/Receipt'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/LifecycleConflict'
+        '503':
+          $ref: '#/components/responses/Error'
+        '412':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1024
+  /internal/v1/workflow-definitions/{workflow_id}/versions/{version_id}/debug-projections:
+    post:
+      operationId: projectWorkflowDebugScope
+      description: 仅任务中心投影专用受众与 mTLS 工作负载及面向 Definition 的原员工委托。只读，按范围投影已封存 DEBUG 版本，不产生任务或派发。1.1 按封存的节点依赖归因投影，并验证投影键及节点路径完全匹配。
+      security:
+      - TaskProjectionBearer: []
+        TaskAdmissionMTLS: []
+      parameters:
+      - name: X-Task-Delegation
+        in: header
+        required: true
+        description: 原员工面向 Definition 投影动作的当前有效委托，不与调试门禁许可互换。
+        schema:
+          type: string
+          minLength: 1
+      - $ref: '#/components/parameters/RequestID'
+      - $ref: '#/components/parameters/TraceParent'
+      - $ref: '#/components/parameters/TraceState'
+      - $ref: '#/components/parameters/Workflow'
+      - $ref: '#/components/parameters/Version'
+      responses:
+        '200':
+          description: 成功；未接通前不得放行。
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - properties:
+                    data:
+                      $ref: '#/components/schemas/TargetDebugProjection'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - scope
+              properties:
+                scope:
+                  $ref: '#/components/schemas/DebugScope'
+  /internal/v1/workflow-components:
+    get:
+      operationId: listWorkflowComponents
+      description: BFF 原员工委托或获明确目录读取授权的平台维护身份；每类型一个当前目录版本，游标绑定目录修订。维护身份只读声明和修订，不获得员工可用性判定权限。
+      parameters:
+      - $ref: '#/components/parameters/RequestID'
+      - $ref: '#/components/parameters/TraceParent'
+      - $ref: '#/components/parameters/TraceState'
+      - name: mode
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - WORKFLOW
+          - CHATFLOW
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: 成功；未接通前不得放行。
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - properties:
+                    data:
+                      $ref: '#/components/schemas/ComponentPage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /internal/v1/workflow-components/{type}/versions/{node_version}:
+    get:
+      operationId: getWorkflowComponentVersion
+      description: BFF 读当前可见精确版本；Engine 专用读取必须提供正确摘要且只读精确版本。
+      parameters:
+      - $ref: '#/components/parameters/RequestID'
+      - $ref: '#/components/parameters/TraceParent'
+      - $ref: '#/components/parameters/TraceState'
+      - name: type
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 256
+      - name: node_version
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 256
+      - name: contract_digest
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Digest'
+      responses:
+        '200':
+          description: 成功；未接通前不得放行。
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - properties:
+                    data:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - registry_revision
+                      - component
+                      properties:
+                        registry_revision:
+                          type: string
+                          minLength: 1
+                          maxLength: 256
+                        component:
+                          $ref: '#/components/schemas/Component'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: registerWorkflowComponentVersion
+      description: 专用维护身份凭验收证据登记并发布；同事务比较目录修订，仅创建不可变版本并切换当前指针。修订或版本冲突返回 409001，不写入半成品。
+      parameters:
+      - $ref: '#/components/parameters/RequestID'
+      - $ref: '#/components/parameters/TraceParent'
+      - $ref: '#/components/parameters/TraceState'
+      - name: type
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 256
+      - name: node_version
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 256
+      - $ref: '#/components/parameters/Key'
+      responses:
+        '201':
+          description: 成功；未接通前不得放行。
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+            Location:
+              required: true
+              schema:
+                type: string
+                pattern: ^/internal/v1/workflow-components/[^/?#]+/versions/[^/?#]+$
+              description: 新建资源的精确 URI，按路径段编码；不指向列表、操作或代理内部地址。
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - properties:
+                    data:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - registry_revision
+                      - component
+                      properties:
+                        registry_revision:
+                          type: string
+                          minLength: 1
+                          maxLength: 256
+                        component:
+                          $ref: '#/components/schemas/Component'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - expected_registry_revision
+              - declaration
+              properties:
+                expected_registry_revision:
+                  type: string
+                  minLength: 1
+                  maxLength: 256
+                declaration:
+                  $ref: '#/components/schemas/ComponentDeclaration'
+  /internal/v1/workflow-components/{type}/versions/{node_version}/availability:
+    get:
+      operationId: getWorkflowComponentAvailability
+      description: BFF 委托查询当前目标环境，确定不可用返回 DISABLED，依赖不明返回 503。
+      parameters:
+      - $ref: '#/components/parameters/RequestID'
+      - $ref: '#/components/parameters/TraceParent'
+      - $ref: '#/components/parameters/TraceState'
+      - name: type
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 256
+      - name: node_version
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 256
+      - name: contract_digest
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/Digest'
+      responses:
+        '200':
+          description: 成功；未接通前不得放行。
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - properties:
+                    data:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - registry_revision
+                      - engine_revision
+                      - availability
+                      - checks
+                      - sandbox_required
+                      properties:
+                        registry_revision:
+                          type: string
+                          minLength: 1
+                          maxLength: 256
+                        engine_revision:
+                          type: string
+                          minLength: 1
+                          maxLength: 256
+                        availability:
+                          type: string
+                          enum:
+                          - AVAILABLE
+                          - DISABLED
+                        checks:
+                          type: object
+                          additionalProperties: false
+                          required:
+                          - catalog
+                          - handler
+                          - environment
+                          - sandbox
+                          - authorization
+                          properties:
+                            catalog:
+                              type: string
+                              enum:
+                              - PASS
+                              - FAIL
+                            handler:
+                              type: string
+                              enum:
+                              - PASS
+                              - FAIL
+                            environment:
+                              type: string
+                              enum:
+                              - PASS
+                              - FAIL
+                            sandbox:
+                              type: string
+                              enum:
+                              - PASS
+                              - FAIL
+                              - NOT_APPLICABLE
+                            authorization:
+                              type: string
+                              enum:
+                              - PASS
+                              - FAIL
+                        sandbox_required:
+                          type: boolean
+                          description: 源自确切组件声明和隔离策略，不由调用方提供。
+                      allOf:
+                      - if:
+                          properties:
+                            sandbox_required:
+                              const: true
+                        then:
+                          properties:
+                            checks:
+                              properties:
+                                sandbox:
+                                  enum:
+                                  - PASS
+                                  - FAIL
+                        else:
+                          properties:
+                            checks:
+                              properties:
+                                sandbox:
+                                  const: NOT_APPLICABLE
+                      - if:
+                          anyOf:
+                          - properties:
+                              checks:
+                                properties:
+                                  catalog:
+                                    const: FAIL
+                          - properties:
+                              checks:
+                                properties:
+                                  handler:
+                                    const: FAIL
+                          - properties:
+                              checks:
+                                properties:
+                                  environment:
+                                    const: FAIL
+                          - properties:
+                              checks:
+                                properties:
+                                  authorization:
+                                    const: FAIL
+                          - properties:
+                              checks:
+                                properties:
+                                  sandbox:
+                                    const: FAIL
+                        then:
+                          properties:
+                            availability:
+                              const: DISABLED
+                        else:
+                          properties:
+                            availability:
+                              const: AVAILABLE
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /internal/v1/workflow-components/{type}/versions/{node_version}/deprecations:
+    post:
+      operationId: deprecateWorkflowComponentVersion
+      x-workflow-first-phase-enabled: false
+      description: >-
+        仅保留后续目标契约，首期不注册、不接线、不授权，专用维护身份也不可调用，旧写入口不得绕过。
+        后续验收放行后仅专用维护身份可比较目录修订并标记弃用，不覆写历史或回退当前指针。
+      parameters:
+      - $ref: '#/components/parameters/RequestID'
+      - $ref: '#/components/parameters/TraceParent'
+      - $ref: '#/components/parameters/TraceState'
+      - name: type
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 256
+      - name: node_version
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 256
+      - $ref: '#/components/parameters/Key'
+      responses:
+        '200':
+          description: 成功；未接通前不得放行。
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - properties:
+                    data:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - registry_revision
+                      - component
+                      properties:
+                        registry_revision:
+                          type: string
+                          minLength: 1
+                          maxLength: 256
+                        component:
+                          $ref: '#/components/schemas/Component'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - reason
+              - expected_registry_revision
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1024
+                expected_registry_revision:
+                  type: string
+                  minLength: 1
+                  maxLength: 256
+  /internal/v1/workflow-definitions/{workflow_id}/debug-admissions/{admission_id}:
+    put:
+      operationId: updateWorkflowDebugAdmission
+      description: >-
+        仅任务中心专用受众与 mTLS 工作负载。OPEN 必传并在线核验 X-Task-Delegation；CLOSED 不使用员工委托，须读回匹配的权威终态或永久拒绝证据。
+        首次登记固定可信租户、环境、员工、工作流、确切版本和规范范围；CLOSED 先到仅在永久拒绝证据可固定同一完整坐标时写墓碑。
+        同一 admission_id 的 OPEN 和 CLOSED 各用独立稳定幂等键。同键异参 409002；换键且业务坐标不符 409001，不覆盖门禁。
+        同坐标重试只返回当前状态，CLOSED 永不重开。身份和动作授权先于状态读回。
+      security:
+      - TaskAdmissionBearer: []
+        TaskAdmissionMTLS: []
+      x-request-header-requirements:
+        OPEN:
+          required: [X-Task-Delegation]
+        CLOSED:
+          not-used: [X-Task-Delegation]
+      parameters:
+      - name: X-Task-Delegation
+        in: header
+        required: false
+        description: 仅 OPEN 必填，绑定原员工、可信租户和环境及本次调试范围；缺失返回 400002。CLOSED 的身份与授权独立于员工令牌。
+        schema:
+          type: string
+          minLength: 1
+      - $ref: '#/components/parameters/Workflow'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/RequestID'
+      - $ref: '#/components/parameters/TraceParent'
+      - $ref: '#/components/parameters/TraceState'
+      - name: admission_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - type: object
+                additionalProperties: false
+                required:
+                - state
+                - version_id
+                - scope
+                properties:
+                  state:
+                    const: OPEN
+                  version_id:
+                    $ref: '#/components/schemas/UUID'
+                  scope:
+                    $ref: '#/components/schemas/DebugScope'
+              - type: object
+                additionalProperties: false
+                required:
+                - state
+                - evidence_ref
+                properties:
+                  state:
+                    const: CLOSED
+                  evidence_ref:
+                    $ref: '#/components/schemas/Ref'
+      responses:
+        '400':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '200':
+          description: 门禁当前状态。CLOSED 不授予调试受理资格。
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - properties:
+                    data:
+                      type: object
+                      required:
+                      - admission_id
+                      - state
+                      properties:
+                        admission_id:
+                          $ref: '#/components/schemas/UUID'
+                        state:
+                          enum:
+                          - OPEN
+                          - CLOSED
+        '409':
+          $ref: '#/components/responses/AdmissionConflict'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+  /internal/v1/workflow-definitions/{workflow_id}/publication-admissions/{admission_id}:
+    put:
+      operationId: updateWorkflowPublicationAdmission
+      description: >-
+        仅发布宿主专用受众与 mTLS 工作负载，不接受 BFF、任务中心或员工凭据。OPEN 预登记生效或回滚，CLOSED 核验发布权威终态。
+        首次登记固定可信租户、环境、工作流、动作、绑定、操作、版本和双摘要；CLOSED 先到仅在永久拒绝证据可固定同一完整坐标时写墓碑。
+        两阶段使用独立稳定幂等键。同键异参 409002；换键且业务坐标不符 409001，不覆盖门禁。
+        同坐标重试返回现态，关闭不可重开。Definition 串行化准入和迁入、归档；没有 OPEN 不得提交生效。
+      security:
+      - PublicationAdmissionBearer: []
+        PublicationAdmissionMTLS: []
+      parameters:
+      - $ref: '#/components/parameters/Workflow'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/RequestID'
+      - $ref: '#/components/parameters/TraceParent'
+      - $ref: '#/components/parameters/TraceState'
+      - name: admission_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - type: object
+                additionalProperties: false
+                required:
+                - state
+                - action
+                - binding_ref
+                - operation_ref
+                - version_id
+                - definition_digest
+                - manifest_digest
+                properties:
+                  state:
+                    const: OPEN
+                  action:
+                    enum:
+                    - ACTIVATE
+                    - ROLLBACK
+                  binding_ref:
+                    $ref: '#/components/schemas/Ref'
+                  operation_ref:
+                    $ref: '#/components/schemas/Ref'
+                  version_id:
+                    $ref: '#/components/schemas/UUID'
+                  definition_digest:
+                    $ref: '#/components/schemas/Digest'
+                  manifest_digest:
+                    $ref: '#/components/schemas/Digest'
+              - type: object
+                additionalProperties: false
+                required:
+                - state
+                - evidence_ref
+                properties:
+                  state:
+                    const: CLOSED
+                  evidence_ref:
+                    $ref: '#/components/schemas/Ref'
+      responses:
+        '200':
+          description: 当前门禁状态；CLOSED 不表达提交许可。
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - properties:
+                    data:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - admission_id
+                      - state
+                      properties:
+                        admission_id:
+                          $ref: '#/components/schemas/UUID'
+                        state:
+                          enum:
+                          - OPEN
+                          - CLOSED
+        '400':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/AdmissionConflict'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BearerUnauthorized'
+components:
+  securitySchemes:
+    ServiceBearer:
+      type: http
+      scheme: bearer
+      description: 受信服务凭据与按用途绑定的员工或任务委托
+    TaskAdmissionBearer:
+      type: http
+      scheme: bearer
+      description: 任务中心到 Definition 的调试准入专用受众，不能用于发布门禁。
+    TaskProjectionBearer:
+      type: http
+      scheme: bearer
+      description: 任务中心到 Definition 的 DEBUG 投影专用只读受众，不能用于更新门禁。
+    TaskAdmissionMTLS:
+      type: mutualTLS
+      description: 任务中心已登记工作负载，须与专用服务凭据绑定。
+    PublicationAdmissionBearer:
+      type: http
+      scheme: bearer
+      description: 发布宿主到 Definition 的生效和回滚准入专用受众，不能用于调试门禁。
+    PublicationAdmissionMTLS:
+      type: mutualTLS
+      description: 发布宿主已登记工作负载，须与专用服务凭据绑定。
+  parameters:
+    RequestID:
+      name: X-Request-ID
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 128
+      description: 调用方请求标识，缺失或不合法则生成新值
+    TraceParent:
+      name: traceparent
+      in: header
+      required: false
+      schema:
+        type: string
+      description: W3C 父上下文，有效时接续 Trace ID 并生成本跳 Span ID，否则创建新链
+    TraceState:
+      name: tracestate
+      in: header
+      required: false
+      schema:
+        type: string
+      description: 仅随有效父上下文处理，本评审实现无批准供应商状态处理器故不透传
+    Key:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: >-
+        以可信租户、环境、业务调用方及操作类型划分键域。员工代办使用原员工与代理服务的稳定主体组合，
+        不按令牌、会话或实例划分；专用内部调用使用稳定服务主体，并校验门禁业务坐标。重放先复核当前授权。
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+    Match:
+      name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+        pattern: ^"[!#-+\--~]+"$
+        maxLength: 160
+        minLength: 3
+      description: 只接受单个带双引号的强 ETag；不接受弱标签、通配符或列表。只可使用本操作指定的草稿或空间资源的标签；不能跨资源类型或 ID。缺头 400002、格式非法 400003、格式合法但不匹配 412001。
+    Workflow:
+      name: workflow_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/UUID'
+    Version:
+      name: version_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/UUID'
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+    Cursor:
+      name: cursor
+      in: query
+      schema:
+        type: string
+      description: 与作用域及筛选绑定的不透明游标
+  headers:
+    ETag:
+      required: true
+      schema:
+        type: string
+        pattern: ^"[!#-+\--~]+"$
+        maxLength: 160
+        minLength: 3
+      description: 草稿的强实体标签
+    Location:
+      required: true
+      schema:
+        type: string
+        format: uri-reference
+    RequestID:
+      required: true
+      schema:
+        type: string
+        minLength: 1
+      description: 当前请求的追踪标识
+    CacheControl: {required: true, schema: {type: string, const: no-store}}
+    BearerChallenge: {required: true, schema: {type: string, enum: [Bearer, 'Bearer error="invalid_token"']}}
+  responses:
+    AdmissionConflict:
+      description: 409001 状态或不可变业务坐标冲突；409002 同幂等键异参。不返回许可，也不改写原门禁。
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+        Cache-Control:
+          $ref: '#/components/headers/CacheControl'
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [code, message, data]
+            properties:
+              code:
+                enum: [409001, 409002]
+              message:
+                type: string
+              data:
+                type: 'null'
+    LifecycleConflict:
+      description: 生命周期冲突。已确认阻塞时先持久拒绝并释放本操作持有的门禁再返回 409001，不影响原在途操作；结果未知保持原意图并返回 503。仅 409001 可带 X-Workflow-Blockers，data
+        始终为 null。
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+        Cache-Control:
+          $ref: '#/components/headers/CacheControl'
+        X-Workflow-Blockers:
+          description: 仅 409001 且有可披露类别时发送；逗号分隔、无空格、按枚举顺序去重；不包含对象 ID。
+          style: simple
+          explode: false
+          schema:
+            type: array
+            minItems: 1
+            uniqueItems: true
+            items:
+              enum:
+              - ACTIVE_WORKFLOWS
+              - ACTIVE_RELEASE
+              - PUBLICATION_PENDING
+              - DEBUG_PENDING
+              - LIFECYCLE_IN_PROGRESS
+              - PREVIOUSLY_PUBLISHED
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+            - code
+            - message
+            - data
+            properties:
+              code:
+                enum:
+                - 409001
+                - 409002
+              message:
+                type: string
+              data:
+                type: 'null'
+    Error:
+      description: 平台业务错误。400001/2/3 格式或参数；401001 凭据；403001 授权；404001/2 不可见或版本不存在；409001/2 状态或原键冲突；412001 条件失败；500001
+        服务异常；503002/3 依赖不可用。
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+        Cache-Control:
+          $ref: '#/components/headers/CacheControl'
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+            - code
+            - message
+            - data
+            properties:
+              code:
+                type: integer
+              message:
+                type: string
+              data:
+                type: 'null'
+    BearerUnauthorized:
+      description: 401001 缺失或无效；401002 已确认过期。缺凭据只返回裸 Bearer challenge，确认无效或过期可附 invalid_token。有效凭据但无动作权限不是 401。
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestID'
+        Cache-Control:
+          $ref: '#/components/headers/CacheControl'
+        WWW-Authenticate:
+          $ref: '#/components/headers/BearerChallenge'
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+            - code
+            - message
+            - data
+            properties:
+              code:
+                type: integer
+                enum: [401001, 401002]
+              message:
+                type: string
+              data:
+                type: 'null'
+  schemas:
+    VersionReadProblem:
+      type: object
+      required: [code, message, data]
+      properties: {code: {type: integer}, message: {type: string}, data: {type: 'null'}}
+    UUID:
+      type: string
+      format: uuid
+    WorkflowReleaseTargetRef:
+      type: string
+      minLength: 1
+      maxLength: 128
+      pattern: '^[A-Za-z0-9_.:-]+$'
+    Ref:
+      type: string
+      minLength: 1
+      maxLength: 256
+    Decimal:
+      type: string
+      pattern: ^[1-9][0-9]*$
+    Digest:
+      type: string
+      pattern: ^sha256:[a-f0-9]{64}$
+    Date:
+      type: string
+      format: date-time
+    Purpose:
+      enum:
+      - DEBUG
+      - RELEASE_CANDIDATE
+    Mode:
+      enum:
+      - DEBUG
+      - RELEASE
+    Envelope:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          const: 0
+        message:
+          const: success
+    Page:
+      type: object
+      required:
+      - items
+      - next_cursor
+      properties:
+        next_cursor:
+          type:
+          - string
+          - 'null'
+    Field:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      properties:
+        type:
+          enum:
+          - string
+          - integer
+          - number
+          - boolean
+          - object
+          - array
+        required:
+          type: boolean
+        nullable:
+          type: boolean
+    Binding:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required:
+        - var
+        properties:
+          var:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items:
+              type: string
+              minLength: 1
+      - type: object
+        additionalProperties: false
+        required:
+        - literal
+        properties:
+          literal: {}
+      - type: object
+        additionalProperties: false
+        required:
+        - object
+        properties:
+          object:
+            type: object
+            additionalProperties:
+              $ref: '#/components/schemas/Binding'
+    Node:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - type
+      - node_version
+      properties:
+        id:
+          type: string
+          minLength: 1
+        type:
+          type: string
+          minLength: 1
+        node_version:
+          type: string
+          minLength: 1
+        inputs:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/Binding'
+        outputs:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/Binding'
+        config:
+          type: object
+        timeout_ms:
+          type: integer
+          minimum: 1
+        error_policy:
+          type: object
+        container:
+          type: object
+          additionalProperties: false
+          required:
+          - nodes
+          - edges
+          properties:
+            nodes:
+              type: array
+              items:
+                $ref: '#/components/schemas/Node'
+              maxItems: 500
+            edges:
+              type: array
+              items:
+                $ref: '#/components/schemas/Edge'
+              maxItems: 2500
+        resource_ref:
+          type: object
+          additionalProperties: false
+          required:
+          - resource_id
+          - version
+          properties:
+            resource_id:
+              $ref: '#/components/schemas/Ref'
+            version:
+              $ref: '#/components/schemas/Ref'
+        tool_action_ref:
+          type: object
+          additionalProperties: false
+          required:
+          - resource_id
+          - version
+          - action
+          properties:
+            resource_id:
+              $ref: '#/components/schemas/Ref'
+            version:
+              $ref: '#/components/schemas/Ref'
+            action:
+              $ref: '#/components/schemas/Ref'
+      not:
+        required:
+        - resource_ref
+        - tool_action_ref
+    Edge:
+      type: object
+      additionalProperties: false
+      required:
+      - source
+      - target
+      properties:
+        source:
+          type: string
+        target:
+          type: string
+        source_port:
+          type: string
+        target_port:
+          type: string
+    DSL:
+      oneOf:
+      - $ref: '#/components/schemas/DSL10'
+      - $ref: '#/components/schemas/DSL11'
+    Layout:
+      type: object
+      additionalProperties: false
+      properties:
+        nodes:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: false
+            required:
+            - x
+            - y
+            properties:
+              x:
+                type: number
+              y:
+                type: number
+              width:
+                type: number
+                exclusiveMinimum: 0
+              height:
+                type: number
+                exclusiveMinimum: 0
+              collapsed:
+                type: boolean
+        viewport:
+          type: object
+          additionalProperties: false
+          required:
+          - x
+          - y
+          - zoom
+          properties:
+            x:
+              type: number
+            y:
+              type: number
+            zoom:
+              type: number
+              exclusiveMinimum: 0
+    Create:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - owner_ref
+      - initial_dsl
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 256
+        owner_ref:
+          $ref: '#/components/schemas/Ref'
+        initial_dsl:
+          allOf:
+          - $ref: '#/components/schemas/DSL'
+          - not:
+              required:
+              - workflow_id
+        layout:
+          $ref: '#/components/schemas/Layout'
+        space_id:
+          $ref: '#/components/schemas/UUID'
+    Save:
+      type: object
+      additionalProperties: false
+      required:
+      - dsl
+      - layout
+      properties:
+        dsl:
+          allOf:
+          - $ref: '#/components/schemas/DSL'
+          - required:
+            - workflow_id
+        layout:
+          $ref: '#/components/schemas/Layout'
+    Validate:
+      type: object
+      additionalProperties: false
+      required:
+      - revision
+      - mode
+      properties:
+        revision:
+          $ref: '#/components/schemas/Decimal'
+        mode:
+          $ref: '#/components/schemas/Mode'
+    Seal:
+      type: object
+      additionalProperties: false
+      required:
+      - revision
+      - purpose
+      properties:
+        revision:
+          $ref: '#/components/schemas/Decimal'
+        purpose:
+          $ref: '#/components/schemas/Purpose'
+    Publish:
+      type: object
+      additionalProperties: false
+      required:
+      - reason
+      - release_target_ref
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 4096
+        release_target_ref:
+          $ref: '#/components/schemas/WorkflowReleaseTargetRef'
+    Summary:
+      type: object
+      required:
+      - workflow_id
+      - name
+      - owner_ref
+      - status
+      - updated_at
+      properties:
+        workflow_id:
+          $ref: '#/components/schemas/UUID'
+        name:
+          type: string
+        owner_ref:
+          $ref: '#/components/schemas/Ref'
+        status:
+          enum:
+          - ACTIVE
+          - ARCHIVED
+        updated_at:
+          $ref: '#/components/schemas/Date'
+        space_id:
+          $ref: '#/components/schemas/UUID'
+    Draft:
+      allOf:
+      - $ref: '#/components/schemas/Summary'
+      - type: object
+        required:
+        - dsl
+        - layout
+        - revision
+        - draft_digest
+        properties:
+          dsl:
+            allOf:
+            - $ref: '#/components/schemas/DSL'
+            - required: [workflow_id]
+          layout:
+            $ref: '#/components/schemas/Layout'
+          revision:
+            $ref: '#/components/schemas/Decimal'
+          draft_digest:
+            $ref: '#/components/schemas/Digest'
+    VersionSummary:
+      type: object
+      required:
+      - workflow_id
+      - version_id
+      - version_no
+      - source_revision
+      - purpose
+      - definition_digest
+      - manifest_digest
+      - created_at
+      properties:
+        workflow_id:
+          $ref: '#/components/schemas/UUID'
+        version_id:
+          $ref: '#/components/schemas/UUID'
+        version_no:
+          $ref: '#/components/schemas/Decimal'
+        source_revision:
+          $ref: '#/components/schemas/Decimal'
+        purpose:
+          $ref: '#/components/schemas/Purpose'
+        definition_digest:
+          $ref: '#/components/schemas/Digest'
+        manifest_digest:
+          $ref: '#/components/schemas/Digest'
+        created_at:
+          $ref: '#/components/schemas/Date'
+    Dependency10:
+      type: object
+      required:
+      - resource_id
+      - version
+      - action
+      not:
+        required:
+        - kind
+      properties:
+        resource_id:
+          type: string
+        version:
+          type: string
+        action:
+          type: string
+        interface_digest:
+          $ref: '#/components/schemas/Digest'
+        artifact_digest:
+          $ref: '#/components/schemas/Digest'
+    Dependency11:
+      type: object
+      additionalProperties: false
+      description: 1.1 依赖必须声明 kind。
+      required:
+      - kind
+      - resource_id
+      - version
+      allOf:
+      - $ref: '#/components/schemas/Dependency'
+      properties:
+        kind:
+          enum:
+          - RESOURCE
+          - TOOL_ACTION
+        resource_id:
+          $ref: '#/components/schemas/Ref'
+        version:
+          $ref: '#/components/schemas/Ref'
+        action:
+          $ref: '#/components/schemas/Ref'
+        interface_digest:
+          $ref: '#/components/schemas/Digest'
+        artifact_digest:
+          $ref: '#/components/schemas/Digest'
+    Dependency:
+      type: object
+      description: 公用依赖形状；版本化读取按 DSL 选择 1.0 或 1.1 约束。
+      required:
+      - resource_id
+      - version
+      if:
+        required:
+        - kind
+        properties:
+          kind:
+            const: RESOURCE
+      then:
+        not:
+          required:
+          - action
+      else:
+        required:
+        - action
+      properties:
+        kind:
+          enum:
+          - RESOURCE
+          - TOOL_ACTION
+        resource_id:
+          type: string
+        version:
+          type: string
+        action:
+          type: string
+        interface_digest:
+          $ref: '#/components/schemas/Digest'
+        artifact_digest:
+          $ref: '#/components/schemas/Digest'
+    Version:
+      allOf:
+      - $ref: '#/components/schemas/VersionSummary'
+      - type: object
+        required:
+        - dsl
+        - dependency_manifest
+        - engine_compatibility
+        properties:
+          dsl:
+            allOf:
+            - $ref: '#/components/schemas/DSL'
+            - required: [workflow_id]
+          layout:
+            $ref: '#/components/schemas/Layout'
+          dependency_manifest:
+            type: array
+            items:
+              $ref: '#/components/schemas/Dependency'
+          engine_compatibility:
+            type: object
+            required:
+            - dsl_schema_version
+            - node_registry_revision
+            - engine_contract_major
+            properties:
+              dsl_schema_version:
+                type: string
+              node_registry_revision:
+                type: string
+              engine_contract_major:
+                type: string
+          component_locks:
+            type: array
+            items:
+              $ref: '#/components/schemas/ComponentLock'
+            maxItems: 500
+          node_dependency_keys:
+            type: array
+            minItems: 1
+            maxItems: 500
+            uniqueItems: true
+            items:
+              $ref: '#/components/schemas/NodeDependencyKeys11'
+            description: 按封存路径逐节点归因，包括空依赖节点；服务端验证与锁一一对应且所有键指向本清单。
+        if:
+          properties:
+            dsl:
+              properties:
+                schema_version:
+                  const: '1.1'
+        then:
+          required:
+          - component_locks
+          - node_dependency_keys
+          properties:
+            dsl:
+              properties:
+                nodes:
+                  minItems: 1
+            dependency_manifest:
+              items:
+                $ref: '#/components/schemas/Dependency11'
+              maxItems: 100
+            component_locks:
+              minItems: 1
+              uniqueItems: true
+              description: 服务端另校验 node_path 与全部封存节点一一对应、类型和版本相符。
+            engine_compatibility:
+              properties:
+                dsl_schema_version:
+                  const: '1.1'
+        else:
+          not:
+            anyOf:
+            - required:
+              - component_locks
+            - required:
+              - node_dependency_keys
+          properties:
+            dependency_manifest:
+              items:
+                $ref: '#/components/schemas/Dependency10'
+            engine_compatibility:
+              properties:
+                dsl_schema_version:
+                  const: '1.0'
+    Validation:
+      type: object
+      required:
+      - revision
+      - mode
+      - valid
+      - issues
+      - dsl_schema_version
+      properties:
+        revision:
+          $ref: '#/components/schemas/Decimal'
+        mode:
+          $ref: '#/components/schemas/Mode'
+        valid:
+          type: boolean
+        issues:
+          type: array
+          items:
+            type: object
+            required:
+            - severity
+            - path
+            - node_id
+            - message
+            properties:
+              severity:
+                enum:
+                - ERROR
+                - WARNING
+              path:
+                type: string
+              node_id:
+                type:
+                - string
+                - 'null'
+                minLength: 1
+              message:
+                type: string
+        dependency_manifest:
+          type: array
+          items:
+            $ref: '#/components/schemas/Dependency'
+        dsl_schema_version:
+          type: string
+          enum:
+          - '1.0'
+          - '1.1'
+          description: 由 Definition 从实际保存修订读出；不得由 BFF 或客户端猜测。
+      if:
+        properties:
+          valid:
+            const: true
+      then:
+        properties:
+          issues:
+            not:
+              contains:
+                required:
+                - severity
+                properties:
+                  severity:
+                    const: ERROR
+      else:
+        properties:
+          issues:
+            contains:
+              required:
+              - severity
+              properties:
+                severity:
+                  const: ERROR
+      allOf:
+      - if:
+          required:
+          - dsl_schema_version
+          properties:
+            dsl_schema_version:
+              const: '1.1'
+        then:
+          properties:
+            dependency_manifest:
+              maxItems: 100
+              items:
+                $ref: '#/components/schemas/Dependency11'
+        else:
+          properties:
+            dependency_manifest:
+              items:
+                $ref: '#/components/schemas/Dependency10'
+    Receipt:
+      type: object
+      required:
+      - operation_id
+      - workflow_id
+      - version_id
+      - kind
+      - state
+      - downstream_ref
+      - created_at
+      - updated_at
+      properties:
+        operation_id:
+          $ref: '#/components/schemas/UUID'
+        workflow_id:
+          $ref: '#/components/schemas/UUID'
+        version_id:
+          anyOf:
+          - $ref: '#/components/schemas/UUID'
+          - type: 'null'
+        kind:
+          enum:
+          - CREATE
+          - SAVE
+          - SEAL
+          - PUBLISH
+          - ARCHIVE
+        state:
+          enum:
+          - PENDING
+          - CONFIRMED
+          - REJECTED
+          - RECONCILING
+        downstream_ref:
+          anyOf:
+          - $ref: '#/components/schemas/Ref'
+          - type: 'null'
+        created_at:
+          $ref: '#/components/schemas/Date'
+        updated_at:
+          $ref: '#/components/schemas/Date'
+        failure_reason:
+          type: string
+          enum:
+          - APPROVAL_REJECTED
+          - TARGET_NOT_AVAILABLE
+          - POLICY_DENIED
+          - VERSION_NOT_ELIGIBLE
+          - PUBLISH_REJECTED
+          description: 仅 PUBLISH + REJECTED 的稳定脱敏分类。
+      allOf:
+      - if:
+          properties:
+            kind:
+              const: PUBLISH
+        then:
+          if:
+            properties:
+              state:
+                const: CONFIRMED
+          then:
+            properties:
+              downstream_ref:
+                type: string
+                minLength: 1
+                maxLength: 256
+          else:
+            properties:
+              downstream_ref:
+                type: 'null'
+      - if:
+          properties:
+            kind:
+              const: PUBLISH
+            state:
+              const: REJECTED
+        then:
+          required:
+          - failure_reason
+        else:
+          not:
+            required:
+            - failure_reason
+    SummaryEnvelope:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - properties:
+          data:
+            $ref: '#/components/schemas/Summary'
+    DraftEnvelope:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - properties:
+          data:
+            $ref: '#/components/schemas/Draft'
+    VersionEnvelope:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - properties:
+          data:
+            $ref: '#/components/schemas/Version'
+    EngineVersionEnvelope:
+      allOf:
+      - $ref: '#/components/schemas/VersionEnvelope'
+      - properties:
+          data:
+            type: object
+            properties:
+              layout: false
+    DebugProjectionEnvelope:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - properties:
+          data:
+            type: object
+            additionalProperties: false
+            required:
+            - version
+            - dependency_manifest
+            properties:
+              version:
+                allOf:
+                - $ref: '#/components/schemas/VersionSummary'
+                - properties:
+                    purpose:
+                      const: DEBUG
+              dependency_manifest:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Dependency10'
+    ReceiptEnvelope:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - properties:
+          data:
+            $ref: '#/components/schemas/Receipt'
+    ValidationEnvelope:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - properties:
+          data:
+            $ref: '#/components/schemas/Validation'
+    CreateResult:
+      type: object
+      required:
+      - draft
+      - operation_id
+      properties:
+        draft:
+          $ref: '#/components/schemas/Draft'
+        operation_id:
+          $ref: '#/components/schemas/UUID'
+    SaveResult:
+      type: object
+      required:
+      - revision
+      - draft_digest
+      - operation_id
+      properties:
+        revision:
+          $ref: '#/components/schemas/Decimal'
+        draft_digest:
+          $ref: '#/components/schemas/Digest'
+        operation_id:
+          $ref: '#/components/schemas/UUID'
+    SealResult:
+      type: object
+      required:
+      - version
+      - operation_id
+      properties:
+        version:
+          $ref: '#/components/schemas/VersionSummary'
+        operation_id:
+          $ref: '#/components/schemas/UUID'
+    CreateEnvelope:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - properties:
+          data:
+            $ref: '#/components/schemas/CreateResult'
+    SaveEnvelope:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - properties:
+          data:
+            $ref: '#/components/schemas/SaveResult'
+    SealEnvelope:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - properties:
+          data:
+            $ref: '#/components/schemas/SealResult'
+    DefinitionItems:
+      allOf:
+      - $ref: '#/components/schemas/Page'
+      - properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/Summary'
+    VersionItems:
+      allOf:
+      - $ref: '#/components/schemas/Page'
+      - properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/VersionSummary'
+    DefinitionPage:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - properties:
+          data:
+            $ref: '#/components/schemas/DefinitionItems'
+    VersionPage:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - properties:
+          data:
+            $ref: '#/components/schemas/VersionItems'
+    Space:
+      type: object
+      additionalProperties: false
+      required:
+      - space_id
+      - kind
+      - status
+      - name
+      - description
+      - revision
+      - created_at
+      - updated_at
+      properties:
+        space_id:
+          $ref: '#/components/schemas/UUID'
+        kind:
+          type: string
+          enum:
+          - PERSONAL
+          - SHARED
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - ARCHIVED
+        name:
+          type: string
+          minLength: 1
+          maxLength: 256
+        description:
+          type: string
+          maxLength: 1024
+        revision:
+          $ref: '#/components/schemas/Decimal'
+        created_at:
+          $ref: '#/components/schemas/Date'
+        updated_at:
+          $ref: '#/components/schemas/Date'
+    Member:
+      type: object
+      additionalProperties: false
+      required:
+      - member_ref
+      - role
+      - created_at
+      - updated_at
+      properties:
+        member_ref:
+          $ref: '#/components/schemas/Ref'
+        role:
+          type: string
+          enum:
+          - ADMIN
+          - EDITOR
+          - RUNNER
+        created_at:
+          $ref: '#/components/schemas/Date'
+        updated_at:
+          $ref: '#/components/schemas/Date'
+    SpacePage:
+      allOf:
+      - $ref: '#/components/schemas/Page'
+      - type: object
+        required:
+        - items
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/Space'
+    MemberPage:
+      allOf:
+      - $ref: '#/components/schemas/Page'
+      - type: object
+        required:
+        - items
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/Member'
+    DSL10:
+      additionalProperties: false
+      properties:
+        edges:
+          items:
+            $ref: '#/components/schemas/Edge'
+          maxItems: 2500
+          type: array
+        inputs:
+          additionalProperties:
+            $ref: '#/components/schemas/Field'
+          type: object
+        nodes:
+          items:
+            $ref: '#/components/schemas/Node10'
+          maxItems: 500
+          type: array
+        outputs:
+          additionalProperties:
+            $ref: '#/components/schemas/Field'
+          type: object
+        policy:
+          type: object
+        schema_version:
+          const: '1.0'
+        workflow_id:
+          $ref: '#/components/schemas/UUID'
+      required:
+      - schema_version
+      - inputs
+      - outputs
+      - policy
+      - nodes
+      - edges
+      type: object
+    Node10:
+      additionalProperties: false
+      properties:
+        config:
+          type: object
+        container:
+          type: object
+        error_policy:
+          type: object
+        id:
+          minLength: 1
+          type: string
+        inputs:
+          additionalProperties:
+            $ref: '#/components/schemas/Binding10'
+          type: object
+        node_version:
+          minLength: 1
+          type: string
+        outputs:
+          additionalProperties:
+            $ref: '#/components/schemas/Binding10'
+          type: object
+        resource_ref:
+          additionalProperties: false
+          properties:
+            action:
+              type: string
+            resource_id:
+              type: string
+            version:
+              type: string
+          required:
+          - resource_id
+          - version
+          - action
+          type: object
+        timeout_ms:
+          minimum: 1
+          type: integer
+        type:
+          minLength: 1
+          type: string
+      required:
+      - id
+      - type
+      - node_version
+      type: object
+    Binding10:
+      oneOf:
+      - additionalProperties: false
+        properties:
+          var:
+            items:
+              minLength: 1
+              type: string
+            maxItems: 2
+            minItems: 2
+            type: array
+        required:
+        - var
+        type: object
+      - additionalProperties: false
+        properties:
+          literal: {}
+        required:
+        - literal
+        type: object
+    DSL11:
+      type: object
+      additionalProperties: false
+      required:
+      - schema_version
+      - inputs
+      - outputs
+      - policy
+      - nodes
+      - edges
+      - mode
+      - triggers
+      properties:
+        schema_version:
+          const: '1.1'
+        workflow_id:
+          $ref: '#/components/schemas/UUID'
+        inputs:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/Field'
+        outputs:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/Field'
+        policy:
+          type: object
+        nodes:
+          type: array
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/Node'
+        edges:
+          type: array
+          maxItems: 2500
+          items:
+            $ref: '#/components/schemas/Edge'
+        mode:
+          type: string
+          enum:
+          - WORKFLOW
+          - CHATFLOW
+        triggers:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - node_id
+            properties:
+              node_id:
+                type: string
+                minLength: 1
+          maxItems: 500
+    ComponentLock:
+      type: object
+      additionalProperties: false
+      required:
+      - node_path
+      - type
+      - node_version
+      - contract_digest
+      properties:
+        node_path:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          maxItems: 9
+          minItems: 1
+        type:
+          type: string
+          minLength: 1
+          maxLength: 256
+        node_version:
+          type: string
+          minLength: 1
+          maxLength: 256
+        contract_digest:
+          $ref: '#/components/schemas/Digest'
+    DebugScope:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required:
+        - kind
+        properties:
+          kind:
+            const: GRAPH
+          trigger_node_id:
+            type: string
+            minLength: 1
+      - type: object
+        additionalProperties: false
+        required:
+        - kind
+        - node_path
+        properties:
+          kind:
+            const: NODE
+          node_path:
+            type: array
+            items:
+              type: string
+              minLength: 1
+            maxItems: 9
+            minItems: 1
+    TargetDebugProjection:
+      type: object
+      additionalProperties: false
+      required:
+      - dsl_schema_version
+      - version
+      - scope
+      - input_schema
+      - dependency_manifest
+      if:
+        properties:
+          dsl_schema_version:
+            const: '1.1'
+      then:
+        required:
+        - component_locks
+        - node_dependency_keys
+        properties:
+          dependency_manifest:
+            items:
+              $ref: '#/components/schemas/Dependency11'
+            maxItems: 100
+          component_locks:
+            minItems: 1
+            uniqueItems: true
+        allOf:
+        - if:
+            properties:
+              scope:
+                properties:
+                  kind:
+                    const: NODE
+          then:
+            properties:
+              component_locks:
+                maxItems: 1
+              node_dependency_keys:
+                maxItems: 1
+      else:
+        not:
+          anyOf:
+          - required:
+            - component_locks
+          - required:
+            - node_dependency_keys
+        properties:
+          dependency_manifest:
+            items:
+              $ref: '#/components/schemas/Dependency10'
+          scope:
+            properties:
+              kind:
+                const: GRAPH
+      properties:
+        dsl_schema_version:
+          enum:
+          - '1.0'
+          - '1.1'
+        version:
+          allOf:
+          - $ref: '#/components/schemas/VersionSummary'
+          - properties:
+              purpose:
+                const: DEBUG
+        scope:
+          $ref: '#/components/schemas/DebugScope'
+        input_schema:
+          type: object
+        dependency_manifest:
+          type: array
+          items:
+            $ref: '#/components/schemas/Dependency'
+        component_locks:
+          type: array
+          items:
+            $ref: '#/components/schemas/ComponentLock'
+          maxItems: 500
+        node_dependency_keys:
+          type: array
+          minItems: 1
+          maxItems: 500
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/NodeDependencyKeys11'
+          description: 按封存路径逐节点归因，包括空依赖节点；服务端验证与锁一一对应且所有键指向本清单。
+    ComponentDeclaration:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - category
+      - description
+      - modes
+      - config_schema
+      - input_schema
+      - output_schema
+      - control_ports
+      - ui_schema
+      - resource_bindings
+      - execution
+      - evidence_ref
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 256
+        category:
+          type: string
+          minLength: 1
+          maxLength: 256
+        description:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        modes:
+          type: array
+          items:
+            type: string
+            enum:
+            - WORKFLOW
+            - CHATFLOW
+          maxItems: 2
+          minItems: 1
+        config_schema:
+          type: object
+        input_schema:
+          type: object
+        output_schema:
+          type: object
+        control_ports:
+          type: object
+          additionalProperties: false
+          required:
+          - inputs
+          - outputs
+          - rules
+          properties:
+            inputs:
+              type: array
+              items:
+                type: string
+                minLength: 1
+                maxLength: 256
+            outputs:
+              type: array
+              items:
+                type: string
+                minLength: 1
+                maxLength: 256
+            rules:
+              type: array
+              items:
+                type: string
+                minLength: 1
+                maxLength: 1024
+        ui_schema:
+          type: object
+        resource_bindings:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - kind
+            - path
+            - required
+            properties:
+              kind:
+                type: string
+                minLength: 1
+                maxLength: 256
+              path:
+                type: string
+                minLength: 1
+                maxLength: 256
+              required:
+                type: boolean
+        execution:
+          type: object
+          additionalProperties: false
+          required:
+          - handler
+          - single_node_debug
+          - requires_node_sandbox
+          - side_effect
+          - behavior
+          - failure_policy
+          - recovery_policy
+          properties:
+            handler:
+              type: string
+              minLength: 1
+              maxLength: 256
+            single_node_debug:
+              type: boolean
+            requires_node_sandbox:
+              type: boolean
+            side_effect:
+              type: string
+              enum:
+              - NONE
+              - READ
+              - WRITE
+            behavior:
+              type: string
+              minLength: 1
+              maxLength: 4096
+            failure_policy:
+              type: string
+              minLength: 1
+              maxLength: 2048
+            recovery_policy:
+              type: string
+              minLength: 1
+              maxLength: 2048
+        evidence_ref:
+          $ref: '#/components/schemas/Ref'
+    Component:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - category
+      - description
+      - modes
+      - config_schema
+      - input_schema
+      - output_schema
+      - control_ports
+      - ui_schema
+      - resource_bindings
+      - execution
+      - evidence_ref
+      - type
+      - node_version
+      - contract_digest
+      - state
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 256
+        category:
+          type: string
+          minLength: 1
+          maxLength: 256
+        description:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        modes:
+          type: array
+          items:
+            type: string
+            enum:
+            - WORKFLOW
+            - CHATFLOW
+          maxItems: 2
+          minItems: 1
+        config_schema:
+          type: object
+        input_schema:
+          type: object
+        output_schema:
+          type: object
+        control_ports:
+          type: object
+          additionalProperties: false
+          required:
+          - inputs
+          - outputs
+          - rules
+          properties:
+            inputs:
+              type: array
+              items:
+                type: string
+                minLength: 1
+                maxLength: 256
+            outputs:
+              type: array
+              items:
+                type: string
+                minLength: 1
+                maxLength: 256
+            rules:
+              type: array
+              items:
+                type: string
+                minLength: 1
+                maxLength: 1024
+        ui_schema:
+          type: object
+        resource_bindings:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - kind
+            - path
+            - required
+            properties:
+              kind:
+                type: string
+                minLength: 1
+                maxLength: 256
+              path:
+                type: string
+                minLength: 1
+                maxLength: 256
+              required:
+                type: boolean
+        execution:
+          type: object
+          additionalProperties: false
+          required:
+          - handler
+          - single_node_debug
+          - requires_node_sandbox
+          - side_effect
+          - behavior
+          - failure_policy
+          - recovery_policy
+          properties:
+            handler:
+              type: string
+              minLength: 1
+              maxLength: 256
+            single_node_debug:
+              type: boolean
+            requires_node_sandbox:
+              type: boolean
+            side_effect:
+              type: string
+              enum:
+              - NONE
+              - READ
+              - WRITE
+            behavior:
+              type: string
+              minLength: 1
+              maxLength: 4096
+            failure_policy:
+              type: string
+              minLength: 1
+              maxLength: 2048
+            recovery_policy:
+              type: string
+              minLength: 1
+              maxLength: 2048
+        evidence_ref:
+          $ref: '#/components/schemas/Ref'
+        type:
+          type: string
+          minLength: 1
+          maxLength: 256
+        node_version:
+          type: string
+          minLength: 1
+          maxLength: 256
+        contract_digest:
+          $ref: '#/components/schemas/Digest'
+        state:
+          type: string
+          enum:
+          - PUBLISHED
+          - DEPRECATED
+    ComponentPage:
+      allOf:
+      - $ref: '#/components/schemas/Page'
+      - type: object
+        required:
+        - items
+        - registry_revision
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/Component'
+          registry_revision:
+            type: string
+            minLength: 1
+            maxLength: 256
+    PublicationIntentAccepted:
+      type: object
+      additionalProperties: false
+      required:
+      - operation_id
+      - status
+      properties:
+        operation_id:
+          $ref: '#/components/schemas/UUID'
+        status:
+          type: string
+          const: ACCEPTED
+    PublicationIntentAcceptedEnvelope:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - properties:
+          data:
+            $ref: '#/components/schemas/PublicationIntentAccepted'
+    DependencyKey11:
+      type: object
+      additionalProperties: false
+      required:
+      - kind
+      - resource_id
+      - version
+      properties:
+        kind:
+          enum:
+          - RESOURCE
+          - TOOL_ACTION
+        resource_id:
+          $ref: '#/components/schemas/Ref'
+        version:
+          $ref: '#/components/schemas/Ref'
+        action:
+          $ref: '#/components/schemas/Ref'
+      if:
+        properties:
+          kind:
+            const: TOOL_ACTION
+      then:
+        required:
+        - action
+      else:
+        not:
+          required:
+          - action
+    NodeDependencyKeys11:
+      type: object
+      additionalProperties: false
+      required:
+      - node_path
+      - dependency_keys
+      properties:
+        node_path:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          maxItems: 9
+          minItems: 1
+        dependency_keys:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/DependencyKey11'
+
+x-w1-joint-review:
+  status: candidate-not-enabled
+  sourceSection: Definition API §2.9
+  activePathUnchanged: true
+  reviewOperation:
+    method: GET
+    path: /internal/v1/workflow-definitions/{workflow_id}/versions/{version_id}
+    operationId: getWorkflowVersion
+    description: >-
+      仅待联签任务中心对账工作负载的 mTLS 身份及 Definition 专用受众，不接受员工委托、Engine 身份或旧 grant。
+      Definition 以自身专用身份调用 A10 RECONCILIATION_POLICY_READ 核验原六坐标、独立对账资格及有效期，再核对本地封存版本和双摘要。
+      此视图不复用已经撤销的执行权，不返回 DSL、布局、输入或可用于执行的凭据；不进入活动响应联合。
+    requiredHeaders:
+      X-Workflow-Version-View:
+        const: RECONCILIATION_POLICY
+      X-Workflow-Task-ID:
+        type: string
+        minLength: 1
+        maxLength: 128
+        pattern: ^[A-Za-z0-9_.:-]+$
+      X-Workflow-Attempt-ID:
+        type: string
+        minLength: 1
+        maxLength: 128
+        pattern: ^[A-Za-z0-9_.:-]+$
+      X-Workflow-Run-ID:
+        type: string
+        format: uuid
+      X-Workflow-Execution-Epoch:
+        type: string
+        pattern: ^[1-9][0-9]{0,18}$
+        description: 正 int64 的原对账推进纪元，不是执行读权的纪元；边界另验
+    forbiddenHeaders:
+    - X-Workflow-Dispatch-Grant
+    successData:
+      type: object
+      required:
+      - task_id
+      - attempt_id
+      - run_id
+      - execution_epoch
+      - workflow_id
+      - version_id
+      - purpose
+      - definition_digest
+      - manifest_digest
+      - policy_schema_version
+      - policies
+      - checked_at
+      - expires_at
+      properties:
+        task_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9_.:-]+$
+        attempt_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9_.:-]+$
+        run_id:
+          type: string
+          format: uuid
+        execution_epoch:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+          description: 正 int64 的原对账推进纪元，不是执行读权的纪元；边界另验
+        workflow_id:
+          type: string
+          format: uuid
+        version_id:
+          type: string
+          format: uuid
+        purpose:
+          type: string
+          enum:
+          - DEBUG
+          - RELEASE
+        definition_digest:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+        manifest_digest:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+        policy_schema_version:
+          const: '1.0'
+        policies:
+          type: array
+          items:
+            type: object
+            required:
+            - node_path
+            - failure_policy
+            - ancestor_policies
+            properties:
+              node_path:
+                type: array
+                minItems: 1
+                items:
+                  type: string
+                  minLength: 1
+              failure_policy:
+                type: object
+                required:
+                - rejected
+                - not_executed
+                - max_retries
+                properties:
+                  rejected:
+                    type: string
+                    enum:
+                    - FAIL_SCOPE
+                    - FAIL_GRAPH
+                    - FOLLOW_BRANCH
+                    - RETRY
+                    - UNRESOLVED
+                  not_executed:
+                    type: string
+                    enum:
+                    - FAIL_SCOPE
+                    - FAIL_GRAPH
+                    - FOLLOW_BRANCH
+                    - RETRY
+                    - UNRESOLVED
+                  max_retries:
+                    type: integer
+                    minimum: 0
+                    maximum: 9007199254740991
+                additionalProperties: false
+              ancestor_policies:
+                type: array
+                items:
+                  type: object
+                  required:
+                  - node_path
+                  - kind
+                  - on_child_failure
+                  properties:
+                    node_path:
+                      type: array
+                      minItems: 1
+                      items:
+                        type: string
+                        minLength: 1
+                    kind:
+                      type: string
+                      enum:
+                      - SUBGRAPH
+                      - JOIN
+                      - ITERATION
+                      - LOOP
+                    on_child_failure:
+                      type: string
+                      enum:
+                      - FAIL_SCOPE
+                      - FAIL_GRAPH
+                      - CONTINUE
+                      - UNRESOLVED
+                  additionalProperties: false
+            additionalProperties: false
+        checked_at:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{6}Z$
+          description: 原样取 A10 的 checked_at，不因转发刷新。
+        expires_at:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{6}Z$
+          description: >-
+            取原 A10 expires_at、Definition 当前凭据和权限策略时限、W1-TEST-01 的 checked_at 加 5 秒三者的最早值；
+            不得刷新、延长或重新签发旧证据。应用层校验 checked_at < expires_at 且当前时刻加时钟误差严格早于 expires_at。
+      additionalProperties: false

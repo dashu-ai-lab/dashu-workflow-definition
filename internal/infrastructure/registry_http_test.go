@@ -11,8 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"kaiwu-ai-workflow-definition/internal/application"
-	"kaiwu-ai-workflow-definition/internal/domain"
+	"dashu-ai-workflow-definition/internal/application"
+	"dashu-ai-workflow-definition/internal/domain"
 )
 
 type draftPolicyFunc func(context.Context, domain.Scope, string, string, application.Target) error

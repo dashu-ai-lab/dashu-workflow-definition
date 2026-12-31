@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"kaiwu-ai-workflow-definition/internal/domain"
+	"dashu-ai-workflow-definition/internal/domain"
 )
 
 // ResourceCheckTarget 精确定位设计态引用；不包含「最新版本」解析、目录展示或执行权限。

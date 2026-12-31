@@ -13,7 +13,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 
-	"kaiwu-ai-workflow-definition/internal/domain"
+	"dashu-ai-workflow-definition/internal/domain"
 )
 
 // NewOTLPTracer 创建部署显式配置的 OTLP/HTTP 导出器，不修改进程全局追踪状态。
@@ -41,7 +41,7 @@ func NewOTLPTracer(ctx context.Context, endpoint string, roots *x509.CertPool,
 	if err != nil {
 		return nil, domain.ErrUnavailable
 	}
-	res := resource.NewSchemaless(attribute.String("service.name", "kaiwu-workflow-definition"))
+	res := resource.NewSchemaless(attribute.String("service.name", "dashu-workflow-definition"))
 	return sdktrace.NewTracerProvider(sdktrace.WithResource(res),
 		sdktrace.WithSampler(sdktrace.ParentBased(sdktrace.TraceIDRatioBased(sampleRatio))),
 		sdktrace.WithBatcher(exporter, sdktrace.WithExportTimeout(4*time.Second))), nil

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"kaiwu-ai-workflow-definition/internal/domain"
+	"dashu-ai-workflow-definition/internal/domain"
 )
 
 // Definition 仅返回可见元数据；权限不满足时不披露对象是否存在。

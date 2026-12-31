@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"kaiwu-ai-workflow-definition/internal/application"
-	"kaiwu-ai-workflow-definition/internal/domain"
+	"dashu-ai-workflow-definition/internal/application"
+	"dashu-ai-workflow-definition/internal/domain"
 )
 
 const debugObjectPath = "/internal/v1/workflow-debug-authorizations"

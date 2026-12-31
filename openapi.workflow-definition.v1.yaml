@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: 开悟 Workflow Definition internal API
+  title: 大树 Workflow Definition internal API
   version: 1.0.0-review
   description: 评审契约。各对象按调用方当前权限过滤；受理发布意图不等于环境生效。
 security: [{ServiceBearer: []}]
@@ -23,8 +23,9 @@ paths:
       responses:
         '201':
           description: 创建初始草稿与回执
-          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}, ETag: {$ref: '#/components/headers/ETag'}, Location: {$ref: '#/components/headers/Location'}}
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}, Cache-Control: {$ref: '#/components/headers/CacheControl'}, ETag: {$ref: '#/components/headers/ETag'}, Location: {$ref: '#/components/headers/Location'}}
           content: {application/json: {schema: {$ref: '#/components/schemas/CreateEnvelope'}}}
+        '401': {$ref: '#/components/responses/BearerUnauthorized'}
         default: {$ref: '#/components/responses/Error'}
     get:
       operationId: listWorkflowDefinitions
@@ -36,8 +37,9 @@ paths:
       responses:
         '200':
           description: 按最近更新时间倒序的可见定义
-          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}, Cache-Control: {$ref: '#/components/headers/CacheControl'}}
           content: {application/json: {schema: {$ref: '#/components/schemas/DefinitionPage'}}}
+        '401': {$ref: '#/components/responses/BearerUnauthorized'}
         default: {$ref: '#/components/responses/Error'}
   /internal/v1/workflow-definitions/{workflow_id}:
     parameters: [{$ref: '#/components/parameters/Workflow'}, {$ref: '#/components/parameters/RequestID'}, {$ref: '#/components/parameters/TraceParent'}, {$ref: '#/components/parameters/TraceState'}]
@@ -46,8 +48,9 @@ paths:
       responses:
         '200':
           description: 定义元数据
-          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}, Cache-Control: {$ref: '#/components/headers/CacheControl'}}
           content: {application/json: {schema: {$ref: '#/components/schemas/SummaryEnvelope'}}}
+        '401': {$ref: '#/components/responses/BearerUnauthorized'}
         default: {$ref: '#/components/responses/Error'}
   /internal/v1/workflow-definitions/{workflow_id}/draft:
     parameters: [{$ref: '#/components/parameters/Workflow'}, {$ref: '#/components/parameters/RequestID'}, {$ref: '#/components/parameters/TraceParent'}, {$ref: '#/components/parameters/TraceState'}]
@@ -56,8 +59,9 @@ paths:
       responses:
         '200':
           description: 当前草稿
-          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}, ETag: {$ref: '#/components/headers/ETag'}}
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}, Cache-Control: {$ref: '#/components/headers/CacheControl'}, ETag: {$ref: '#/components/headers/ETag'}}
           content: {application/json: {schema: {$ref: '#/components/schemas/DraftEnvelope'}}}
+        '401': {$ref: '#/components/responses/BearerUnauthorized'}
         default: {$ref: '#/components/responses/Error'}
     put:
       operationId: replaceWorkflowDraft
@@ -68,9 +72,10 @@ paths:
       responses:
         '200':
           description: 原子保存（同键重放返回原修订）
-          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}, ETag: {$ref: '#/components/headers/ETag'}}
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}, Cache-Control: {$ref: '#/components/headers/CacheControl'}, ETag: {$ref: '#/components/headers/ETag'}}
           content: {application/json: {schema: {$ref: '#/components/schemas/SaveEnvelope'}}}
         '412': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/BearerUnauthorized'}
         default: {$ref: '#/components/responses/Error'}
   /internal/v1/workflow-definitions/{workflow_id}/validations:
     parameters: [{$ref: '#/components/parameters/Workflow'}, {$ref: '#/components/parameters/RequestID'}, {$ref: '#/components/parameters/TraceParent'}, {$ref: '#/components/parameters/TraceState'}]
@@ -82,9 +87,10 @@ paths:
       responses:
         '200':
           description: 当前指定修订的图诊断；valid=false 不是传输错误
-          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}, Cache-Control: {$ref: '#/components/headers/CacheControl'}}
           content: {application/json: {schema: {$ref: '#/components/schemas/ValidationEnvelope'}}}
         '503': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/BearerUnauthorized'}
         default: {$ref: '#/components/responses/Error'}
   /internal/v1/workflow-definitions/{workflow_id}/versions:
     parameters: [{$ref: '#/components/parameters/Workflow'}, {$ref: '#/components/parameters/RequestID'}, {$ref: '#/components/parameters/TraceParent'}, {$ref: '#/components/parameters/TraceState'}]
@@ -97,10 +103,11 @@ paths:
       responses:
         '201':
           description: 封存指定修订为不可变快照
-          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}, Location: {$ref: '#/components/headers/Location'}}
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}, Cache-Control: {$ref: '#/components/headers/CacheControl'}, Location: {$ref: '#/components/headers/Location'}}
           content: {application/json: {schema: {$ref: '#/components/schemas/SealEnvelope'}}}
         '409': {$ref: '#/components/responses/Error'}
         '412': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/BearerUnauthorized'}
         default: {$ref: '#/components/responses/Error'}
     get:
       operationId: listWorkflowVersions
@@ -111,32 +118,96 @@ paths:
       responses:
         '200':
           description: 可见版本摘要，按版本号倒序
-          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}, Cache-Control: {$ref: '#/components/headers/CacheControl'}}
           content: {application/json: {schema: {$ref: '#/components/schemas/VersionPage'}}}
+        '401': {$ref: '#/components/responses/BearerUnauthorized'}
         default: {$ref: '#/components/responses/Error'}
   /internal/v1/workflow-definitions/{workflow_id}/versions/{version_id}:
     parameters: [{$ref: '#/components/parameters/Workflow'}, {$ref: '#/components/parameters/Version'}, {$ref: '#/components/parameters/RequestID'}, {$ref: '#/components/parameters/TraceParent'}, {$ref: '#/components/parameters/TraceState'}]
     get:
       operationId: getWorkflowVersion
-      description: 按认证主体分支；Engine 在线 VERSION_READ，Governance 仅 DEBUG 调试受理；生产适配未完成前拒绝。
+      # 先验真并确定授权链，不从请求头推断角色；头名不区分大小写。待联签治理视图见文档根 x-w1-joint-review。
+      x-request-header-requirements:
+        BFF:
+          required: []
+          forbidden: [X-Workflow-Dispatch-Grant, X-Workflow-Task-ID, X-Workflow-Attempt-ID, X-Workflow-Run-ID, X-Workflow-Execution-Epoch, X-Workflow-Version-View]
+          response: VersionEnvelope
+        TASK_DEBUG_PROJECTION:
+          required: []
+          forbidden: [X-Workflow-Dispatch-Grant, X-Workflow-Task-ID, X-Workflow-Attempt-ID, X-Workflow-Run-ID, X-Workflow-Execution-Epoch, X-Workflow-Version-View]
+          response: DebugProjectionEnvelope
+        ENGINE_VERSION_READ:
+          required: [X-Workflow-Dispatch-Grant]
+          forbidden: [X-Workflow-Task-ID, X-Workflow-Attempt-ID, X-Workflow-Run-ID, X-Workflow-Execution-Epoch, X-Workflow-Version-View]
+          response: EngineVersionEnvelope
+          forbidden-data-fields: [layout]
+        ENGINE_EXECUTION_READ:
+          required: [X-Workflow-Task-ID, X-Workflow-Attempt-ID, X-Workflow-Run-ID, X-Workflow-Execution-Epoch]
+          forbidden: [X-Workflow-Dispatch-Grant, X-Workflow-Version-View]
+          response: EngineVersionEnvelope
+          forbidden-data-fields: [layout]
+      x-execution-read-policy:
+        W1: ENGINE_EXECUTION_READ
+        historical-migration: ENGINE_VERSION_READ
+        description: 按受信部署及身份选定，不能由头部选择。原派发到期不影响当前读权，未绑定、撤权、旧纪元、核验不可用或接入未联签时不返回正文。
+      x-request-header-validation: 重复、空值、缺项或混传均拒绝，禁止按缺失字段降级；纪元须在正 int64 范围内。
+      description: >-
+        先按受信部署和认证身份确定分支。Engine 绑定后首次加载、重启和获准恢复重载均使用四个完整执行坐标头（恢复用新纪元），
+        由 Definition 以已验真的 Engine 主体向任务中心在线核验 EXECUTION_READ/VERSION，复核原绑定、档位、双摘要及有效期；计划缓存不替代当前执行读权。
+        旧 VERSION_READ 仅隔离历史迁移链使用原 grant，不得混传或回退。BFF 与历史 1.0 DEBUG 整图投影不得发送坐标、grant 或视图头；目标 DEBUG 不得回退旧 GET。
+        非 Engine 例外仅为 x-w1-joint-review 的待联签任务中心治理视图，使用专用 mTLS 与受众、显式视图和原四坐标；第四头为对账推进纪元，不授执行权。候选未启用。
       parameters:
         - name: X-Workflow-Dispatch-Grant
           in: header
           required: false
-          description: Engine 必填，其它主体不得传入；原派发引用，不是凭据。
+          description: 仅历史 Engine VERSION_READ 分支；原派发引用，不是凭据。
           schema: {type: string, minLength: 1, maxLength: 1024, pattern: '^[^\s,]+$'}
+        - {name: X-Workflow-Task-ID, in: header, required: false, schema: {type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9_.:-]+$'}}
+        - {name: X-Workflow-Attempt-ID, in: header, required: false, schema: {type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9_.:-]+$'}}
+        - {name: X-Workflow-Run-ID, in: header, required: false, schema: {type: string, format: uuid}}
+        - {name: X-Workflow-Execution-Epoch, in: header, required: false, schema: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 19}}
       responses:
         '200':
-          description: BFF 完整版本；Engine 不含布局；Governance 仅元数据及依赖清单。
-          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+          description: 联合形状仅描述路由可能的响应；按已认证调用方验证。BFF 完整版本，Engine 使用独立 EngineVersionEnvelope（即使为空或 null 也不得出现 layout），历史任务中心仅版本摘要及依赖清单。
+          headers: &versionReadHeaders
+            X-Request-ID: {required: true, schema: {type: string, minLength: 1}}
+            Cache-Control: {required: true, schema: {const: no-store}}
           content:
             application/json:
               schema:
                 oneOf:
                   - {$ref: '#/components/schemas/VersionEnvelope'}
                   - {$ref: '#/components/schemas/DebugProjectionEnvelope'}
-        '404': {$ref: '#/components/responses/Error'}
-        default: {$ref: '#/components/responses/Error'}
+        '400':
+          description: 格式、缺项或值组合非法，包括执行坐标头不完整或混传。
+          headers: *versionReadHeaders
+          content: {application/json: {schema: {allOf: [{$ref: '#/components/schemas/VersionReadProblem'}, {properties: {code: {enum: [400001, 400002, 400003]}}}]}}}
+        '401':
+          description: 未认证、无效或确认过期。
+          headers:
+            <<: *versionReadHeaders
+            WWW-Authenticate: {$ref: '#/components/headers/BearerChallenge'}
+          content: {application/json: {schema: {allOf: [{$ref: '#/components/schemas/VersionReadProblem'}, {properties: {code: {enum: [401001, 401002]}}}]}}}
+        '403':
+          description: 已知拒绝或当前执行资格失效。
+          headers: *versionReadHeaders
+          content: {application/json: {schema: {allOf: [{$ref: '#/components/schemas/VersionReadProblem'}, {properties: {code: {const: 403001}}}]}}}
+        '404':
+          description: 对象隐藏 404001；仅有权披露的确切版本不存在 404002。
+          headers: *versionReadHeaders
+          content: {application/json: {schema: {allOf: [{$ref: '#/components/schemas/VersionReadProblem'}, {properties: {code: {enum: [404001, 404002]}}}]}}}
+        '409':
+          description: 可披露的原绑定或摘要冲突。
+          headers: *versionReadHeaders
+          content: {application/json: {schema: {allOf: [{$ref: '#/components/schemas/VersionReadProblem'}, {properties: {code: {const: 409001}}}]}}}
+        '500':
+          description: 服务内部异常。
+          headers: *versionReadHeaders
+          content: {application/json: {schema: {allOf: [{$ref: '#/components/schemas/VersionReadProblem'}, {properties: {code: {const: 500001}}}]}}}
+        '503':
+          description: 数据、身份、其他权威或系统容量不可用；不返回版本。
+          headers: *versionReadHeaders
+          content: {application/json: {schema: {allOf: [{$ref: '#/components/schemas/VersionReadProblem'}, {properties: {code: {enum: [503001, 503002, 503003, 503004]}}}]}}}
   /internal/v1/workflow-definitions/{workflow_id}/versions/{version_id}/publications:
     parameters: [{$ref: '#/components/parameters/Workflow'}, {$ref: '#/components/parameters/Version'}, {$ref: '#/components/parameters/RequestID'}, {$ref: '#/components/parameters/TraceParent'}, {$ref: '#/components/parameters/TraceState'}]
     post:
@@ -148,9 +219,10 @@ paths:
       responses:
         '202':
           description: 发布意图已在本库持久化，Location 指向本域回执
-          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}, Location: {$ref: '#/components/headers/Location'}}
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}, Cache-Control: {$ref: '#/components/headers/CacheControl'}, Location: {$ref: '#/components/headers/Location'}}
           content: {application/json: {schema: {$ref: '#/components/schemas/ReceiptEnvelope'}}}
         '409': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/BearerUnauthorized'}
         default: {$ref: '#/components/responses/Error'}
   /internal/v1/workflow-definition-operations/{operation_id}:
     parameters:
@@ -163,8 +235,9 @@ paths:
       responses:
         '200':
           description: 本域回执；下游确认并非发布生效
-          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}, Cache-Control: {$ref: '#/components/headers/CacheControl'}}
           content: {application/json: {schema: {$ref: '#/components/schemas/ReceiptEnvelope'}}}
+        '401': {$ref: '#/components/responses/BearerUnauthorized'}
         default: {$ref: '#/components/responses/Error'}
 components:
   securitySchemes:
@@ -173,20 +246,36 @@ components:
     RequestID: {name: X-Request-ID, in: header, required: false, schema: {type: string, maxLength: 128}, description: 调用方请求标识，缺失或不合法则生成新值}
     TraceParent: {name: traceparent, in: header, required: false, schema: {type: string}, description: W3C 父上下文，有效时接续 Trace ID 并生成本跳 Span ID，否则创建新链}
     TraceState: {name: tracestate, in: header, required: false, schema: {type: string}, description: 仅随有效父上下文处理，本评审实现无批准供应商状态处理器故不透传}
-    Key: {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 1, maxLength: 256}}
-    Match: {name: If-Match, in: header, required: true, schema: {type: string}, description: 草稿的单个强 ETag}
+    Key:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: {type: string, minLength: 1, maxLength: 256}
+      description: 先复核当前授权，再以可信租户、环境、稳定业务调用方及操作类型核对原键；员工代办取原员工与代理服务的稳定主体，换令牌或实例不换键域。
+    Match:
+      name: If-Match
+      in: header
+      required: true
+      schema: &strongETag {type: string, pattern: '^"[!#-+\--~]+"$', minLength: 3, maxLength: 160}
+      description: 目标草稿的单个强 ETag，不接受弱标签、通配符或列表，不得跨对象复用。缺头 400002、格式非法 400003、格式合法但不匹配 412001。
     Workflow: {name: workflow_id, in: path, required: true, schema: {$ref: '#/components/schemas/UUID'}}
     Version: {name: version_id, in: path, required: true, schema: {$ref: '#/components/schemas/UUID'}}
     Limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
     Cursor: {name: cursor, in: query, schema: {type: string}, description: 与作用域及筛选绑定的不透明游标}
   headers:
-    ETag: {schema: {type: string}, description: 草稿的强实体标签}
-    Location: {schema: {type: string, format: uri-reference}}
-    RequestID: {schema: {type: string}, description: 当前请求的追踪标识}
+    ETag: {required: true, schema: *strongETag, description: 草稿的强实体标签}
+    Location: {required: true, schema: {type: string, format: uri-reference}}
+    RequestID: {required: true, schema: {type: string, minLength: 1}, description: 当前请求的追踪标识}
+    CacheControl: {required: true, schema: {type: string, const: no-store}}
+    BearerChallenge: {required: true, schema: {type: string, enum: [Bearer, 'Bearer error="invalid_token"']}}
   responses:
+    BearerUnauthorized:
+      description: 401001 缺失或无效；401002 已确认过期。缺凭据只返回裸 Bearer challenge，确认无效或过期可附 invalid_token。有效凭据但无动作权限不是 401。
+      headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}, Cache-Control: {$ref: '#/components/headers/CacheControl'}, WWW-Authenticate: {$ref: '#/components/headers/BearerChallenge'}}
+      content: {application/json: {schema: {allOf: [{$ref: '#/components/schemas/VersionReadProblem'}, {properties: {code: {enum: [401001, 401002]}}}]}}}
     Error:
       description: 平台业务错误。400001/2/3 格式或参数；401001 凭据；403001 授权；404001/2 不可见或版本不存在；409001/2 状态或原键冲突；412001 条件失败；500001 服务异常；503002/3 依赖不可用。
-      headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+      headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}, Cache-Control: {$ref: '#/components/headers/CacheControl'}}
       content:
         application/json:
           schema:
@@ -194,6 +283,10 @@ components:
             required: [code, message, data]
             properties: {code: {type: integer}, message: {type: string}, data: {type: 'null'}}
   schemas:
+    VersionReadProblem:
+      type: object
+      required: [code, message, data]
+      properties: {code: {type: integer}, message: {type: string}, data: {type: 'null'}}
     UUID: {type: string, format: uuid}
     Ref: {type: string, minLength: 1, maxLength: 256}
     Decimal: {type: string, pattern: '^[1-9][0-9]*$'}
@@ -330,7 +423,7 @@ components:
         - type: object
           required: [dsl, layout, revision, draft_digest]
           properties:
-            dsl: {$ref: '#/components/schemas/DSL'}
+            dsl: {allOf: [{$ref: '#/components/schemas/DSL'}, {required: [workflow_id]}]}
             layout: {$ref: '#/components/schemas/Layout'}
             revision: {$ref: '#/components/schemas/Decimal'}
             draft_digest: {$ref: '#/components/schemas/Digest'}
@@ -361,7 +454,7 @@ components:
         - type: object
           required: [dsl, dependency_manifest, engine_compatibility]
           properties:
-            dsl: {$ref: '#/components/schemas/DSL'}
+            dsl: {allOf: [{$ref: '#/components/schemas/DSL'}, {required: [workflow_id]}]}
             layout: {$ref: '#/components/schemas/Layout'}
             dependency_manifest: {type: array, items: {$ref: '#/components/schemas/Dependency'}}
             engine_compatibility:
@@ -380,8 +473,11 @@ components:
           items:
             type: object
             required: [severity, path, node_id, message]
-            properties: {severity: {enum: [ERROR, WARNING]}, path: {type: string}, node_id: {type: [string, 'null']}, message: {type: string}}
+            properties: {severity: {enum: [ERROR, WARNING]}, path: {type: string}, node_id: {type: [string, 'null'], minLength: 1}, message: {type: string}}
         dependency_manifest: {type: array, items: {$ref: '#/components/schemas/Dependency'}}
+      if: {properties: {valid: {const: true}}}
+      then: {properties: {issues: {not: {contains: {properties: {severity: {const: ERROR}}}}}}}
+      else: {properties: {issues: {contains: {properties: {severity: {const: ERROR}}}}}}
     Receipt:
       type: object
       required: [operation_id, workflow_id, version_id, kind, state, downstream_ref, created_at, updated_at]
@@ -397,6 +493,10 @@ components:
     SummaryEnvelope: {allOf: [{$ref: '#/components/schemas/Envelope'}, {properties: {data: {$ref: '#/components/schemas/Summary'}}}]}
     DraftEnvelope: {allOf: [{$ref: '#/components/schemas/Envelope'}, {properties: {data: {$ref: '#/components/schemas/Draft'}}}]}
     VersionEnvelope: {allOf: [{$ref: '#/components/schemas/Envelope'}, {properties: {data: {$ref: '#/components/schemas/Version'}}}]}
+    EngineVersionEnvelope:
+      allOf:
+      - $ref: '#/components/schemas/VersionEnvelope'
+      - properties: {data: {not: {required: [layout]}}}
     DebugProjectionEnvelope:
       allOf:
         - {$ref: '#/components/schemas/Envelope'}
@@ -435,3 +535,178 @@ components:
     VersionItems: {allOf: [{$ref: '#/components/schemas/Page'}, {properties: {items: {type: array, items: {$ref: '#/components/schemas/VersionSummary'}}}}]}
     DefinitionPage: {allOf: [{$ref: '#/components/schemas/Envelope'}, {properties: {data: {$ref: '#/components/schemas/DefinitionItems'}}}]}
     VersionPage: {allOf: [{$ref: '#/components/schemas/Envelope'}, {properties: {data: {$ref: '#/components/schemas/VersionItems'}}}]}
+
+x-w1-joint-review:
+  status: candidate-not-enabled
+  sourceSection: Definition API §2.9
+  activePathUnchanged: true
+  reviewOperation:
+    method: GET
+    path: /internal/v1/workflow-definitions/{workflow_id}/versions/{version_id}
+    operationId: getWorkflowVersion
+    description: >-
+      仅待联签任务中心对账工作负载的 mTLS 身份及 Definition 专用受众，不接受员工委托、Engine 身份或旧 grant。
+      Definition 以自身专用身份调用 A10 RECONCILIATION_POLICY_READ 核验原六坐标、独立对账资格及有效期，再核对本地封存版本和双摘要。
+      此视图不复用已经撤销的执行权，不返回 DSL、布局、输入或可用于执行的凭据；不进入活动响应联合。
+    requiredHeaders:
+      X-Workflow-Version-View:
+        const: RECONCILIATION_POLICY
+      X-Workflow-Task-ID:
+        type: string
+        minLength: 1
+        maxLength: 128
+        pattern: ^[A-Za-z0-9_.:-]+$
+      X-Workflow-Attempt-ID:
+        type: string
+        minLength: 1
+        maxLength: 128
+        pattern: ^[A-Za-z0-9_.:-]+$
+      X-Workflow-Run-ID:
+        type: string
+        format: uuid
+      X-Workflow-Execution-Epoch:
+        type: string
+        pattern: ^[1-9][0-9]{0,18}$
+        description: 正 int64 的原对账推进纪元，不是执行读权的纪元；边界另验
+    forbiddenHeaders:
+    - X-Workflow-Dispatch-Grant
+    successData:
+      type: object
+      required:
+      - task_id
+      - attempt_id
+      - run_id
+      - execution_epoch
+      - workflow_id
+      - version_id
+      - purpose
+      - definition_digest
+      - manifest_digest
+      - policy_schema_version
+      - policies
+      - checked_at
+      - expires_at
+      properties:
+        task_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9_.:-]+$
+        attempt_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9_.:-]+$
+        run_id:
+          type: string
+          format: uuid
+        execution_epoch:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+          description: 正 int64 的原对账推进纪元，不是执行读权的纪元；边界另验
+        workflow_id:
+          type: string
+          format: uuid
+        version_id:
+          type: string
+          format: uuid
+        purpose:
+          type: string
+          enum:
+          - DEBUG
+          - RELEASE
+        definition_digest:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+        manifest_digest:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+        policy_schema_version:
+          const: '1.0'
+        policies:
+          type: array
+          items:
+            type: object
+            required:
+            - node_path
+            - failure_policy
+            - ancestor_policies
+            properties:
+              node_path:
+                type: array
+                minItems: 1
+                items:
+                  type: string
+                  minLength: 1
+              failure_policy:
+                type: object
+                required:
+                - rejected
+                - not_executed
+                - max_retries
+                properties:
+                  rejected:
+                    type: string
+                    enum:
+                    - FAIL_SCOPE
+                    - FAIL_GRAPH
+                    - FOLLOW_BRANCH
+                    - RETRY
+                    - UNRESOLVED
+                  not_executed:
+                    type: string
+                    enum:
+                    - FAIL_SCOPE
+                    - FAIL_GRAPH
+                    - FOLLOW_BRANCH
+                    - RETRY
+                    - UNRESOLVED
+                  max_retries:
+                    type: integer
+                    minimum: 0
+                    maximum: 9007199254740991
+                additionalProperties: false
+              ancestor_policies:
+                type: array
+                items:
+                  type: object
+                  required:
+                  - node_path
+                  - kind
+                  - on_child_failure
+                  properties:
+                    node_path:
+                      type: array
+                      minItems: 1
+                      items:
+                        type: string
+                        minLength: 1
+                    kind:
+                      type: string
+                      enum:
+                      - SUBGRAPH
+                      - JOIN
+                      - ITERATION
+                      - LOOP
+                    on_child_failure:
+                      type: string
+                      enum:
+                      - FAIL_SCOPE
+                      - FAIL_GRAPH
+                      - CONTINUE
+                      - UNRESOLVED
+                  additionalProperties: false
+            additionalProperties: false
+        checked_at:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{6}Z$
+          description: 原样取 A10 的 checked_at，不因转发刷新。
+        expires_at:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{6}Z$
+          description: >-
+            取原 A10 expires_at、Definition 当前凭据和权限策略时限、W1-TEST-01 的 checked_at 加 5 秒三者的最早值；
+            不得刷新、延长或重新签发旧证据。应用层校验 checked_at < expires_at 且当前时刻加时钟误差严格早于 expires_at。
+      additionalProperties: false

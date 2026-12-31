@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"kaiwu-ai-workflow-definition/internal/application"
-	"kaiwu-ai-workflow-definition/internal/domain"
+	"dashu-ai-workflow-definition/internal/application"
+	"dashu-ai-workflow-definition/internal/domain"
 )
 
 // point 是受认证、不可拼装的键集位置，同时绑定筛选、主体和作用域。

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"kaiwu-ai-workflow-definition/internal/domain"
+	"dashu-ai-workflow-definition/internal/domain"
 )
 
 // HostOptions 由部署方提供固定作用域及轮询频率，而不是将 HTTP 来访者的作用域加入后台队列。

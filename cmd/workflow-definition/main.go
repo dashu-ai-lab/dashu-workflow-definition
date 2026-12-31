@@ -21,8 +21,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
 
-	"kaiwu-ai-workflow-definition/internal/bootstrap"
-	"kaiwu-ai-workflow-definition/internal/domain"
+	"dashu-ai-workflow-definition/internal/bootstrap"
+	"dashu-ai-workflow-definition/internal/domain"
 )
 
 // deploymentAuthorities 只在部署构建显式接入真实拥有者时赋值。
@@ -32,7 +32,7 @@ type authorityFactory func(context.Context, domain.Scope) (bootstrap.ProductionA
 var deploymentAuthorities authorityFactory
 var missingAuthorities = errors.New("未装配生产权威，拒绝启动")
 
-const prefix = "KAIWU_WORKFLOW_DEFINITION_"
+const prefix = "DASHU_WORKFLOW_DEFINITION_"
 
 type config struct {
 	address        string

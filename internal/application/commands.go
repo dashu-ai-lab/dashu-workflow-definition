@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"kaiwu-ai-workflow-definition/internal/domain"
+	"dashu-ai-workflow-definition/internal/domain"
 )
 
 const Base = "/internal/v1/workflow-definitions"

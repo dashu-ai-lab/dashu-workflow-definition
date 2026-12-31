@@ -16,9 +16,9 @@ import (
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
 
-	"kaiwu-ai-workflow-definition/internal/application"
-	"kaiwu-ai-workflow-definition/internal/bootstrap"
-	"kaiwu-ai-workflow-definition/internal/infrastructure"
+	"dashu-ai-workflow-definition/internal/application"
+	"dashu-ai-workflow-definition/internal/bootstrap"
+	"dashu-ai-workflow-definition/internal/infrastructure"
 )
 
 // 测试使用真实 HTTPS 上游和 OTLP protobuf 接收端，不使用内存 Span 导出器。

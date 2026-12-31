@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"kaiwu-ai-workflow-definition/internal/application"
-	"kaiwu-ai-workflow-definition/internal/domain"
+	"dashu-ai-workflow-definition/internal/application"
+	"dashu-ai-workflow-definition/internal/domain"
 )
 
 type versionCredentialsFunc func(context.Context, domain.Scope) (string, error)

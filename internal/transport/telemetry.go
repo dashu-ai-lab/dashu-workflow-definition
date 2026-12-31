@@ -8,7 +8,7 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
 
-	"kaiwu-ai-workflow-definition/internal/application"
+	"dashu-ai-workflow-definition/internal/application"
 )
 
 // serveTraced 只接续唯一的 W3C 父头，不继承供应商状态或身份字段。

@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"kaiwu-ai-workflow-definition/internal/domain"
+	"dashu-ai-workflow-definition/internal/domain"
 )
 
 // Validation 在非持久校验路径返回图诊断；依赖故障以错误返回，不伪造有效结果。

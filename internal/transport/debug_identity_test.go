@@ -19,9 +19,9 @@ import (
 	"testing"
 	"time"
 
-	"kaiwu-ai-workflow-definition/internal/application"
-	"kaiwu-ai-workflow-definition/internal/domain"
-	"kaiwu-ai-workflow-definition/internal/infrastructure"
+	"dashu-ai-workflow-definition/internal/application"
+	"dashu-ai-workflow-definition/internal/domain"
+	"dashu-ai-workflow-definition/internal/infrastructure"
 )
 
 type debugPolicyFixture struct {

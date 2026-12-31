@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"kaiwu-ai-workflow-definition/internal/domain"
+	"dashu-ai-workflow-definition/internal/domain"
 )
 
 var resourceTestTime = time.Date(2026, time.December, 22, 12, 0, 0, 0, time.UTC)

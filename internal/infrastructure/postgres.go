@@ -7,8 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 
-	"kaiwu-ai-workflow-definition/internal/application"
-	"kaiwu-ai-workflow-definition/internal/domain"
+	"dashu-ai-workflow-definition/internal/application"
+	"dashu-ai-workflow-definition/internal/domain"
 )
 
 // Postgres 使用专属定义库，不能连接控制面、引擎或 Governance 的业务表。
