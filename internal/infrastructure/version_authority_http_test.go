@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"dashu-ai-workflow-definition/internal/application"
-	"dashu-ai-workflow-definition/internal/domain"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/application"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
 )
 
 type versionCredentialsFunc func(context.Context, domain.Scope) (string, error)

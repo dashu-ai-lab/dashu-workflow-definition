@@ -8,12 +8,12 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
+
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
-
-	"dashu-ai-workflow-definition/internal/domain"
 )
 
 // NewOTLPTracer 创建部署显式配置的 OTLP/HTTP 导出器，不修改进程全局追踪状态。

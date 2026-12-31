@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"dashu-ai-workflow-definition/internal/application"
-	"dashu-ai-workflow-definition/internal/domain"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/application"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
 )
 
 const testID = "12345678-1234-4123-8123-123456789abc"

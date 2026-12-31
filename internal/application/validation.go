@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"dashu-ai-workflow-definition/internal/domain"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
 )
 
 // Validation 在非持久校验路径返回图诊断；依赖故障以错误返回，不伪造有效结果。

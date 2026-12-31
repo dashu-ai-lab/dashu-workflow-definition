@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"dashu-ai-workflow-definition/internal/application"
-	"dashu-ai-workflow-definition/internal/domain"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/application"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
 )
 
 // Claim 用单条 SQL 原子领取到期意图，完成后就释放行锁，不持锁访问发布域。

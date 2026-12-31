@@ -7,13 +7,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/application"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/bootstrap"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
 	"go.opentelemetry.io/otel/trace/noop"
-
-	"dashu-ai-workflow-definition/internal/application"
-	"dashu-ai-workflow-definition/internal/bootstrap"
-	"dashu-ai-workflow-definition/internal/domain"
 )
 
 // genericAuthority 用于证明通用授权不能替代两个专用版本授权端口。

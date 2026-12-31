@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"dashu-ai-workflow-definition/internal/domain"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
 )
 
 var resourceTestTime = time.Date(2026, time.December, 22, 12, 0, 0, 0, time.UTC)

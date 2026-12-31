@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"dashu-ai-workflow-definition/internal/application"
-	"dashu-ai-workflow-definition/internal/domain"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/application"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
 )
 
 type publicationCredentialsFake struct {

@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/application"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/bootstrap"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
-
-	"dashu-ai-workflow-definition/internal/application"
-	"dashu-ai-workflow-definition/internal/bootstrap"
-	"dashu-ai-workflow-definition/internal/domain"
 )
 
 // confirmingPublisher 仅用于隔离真库的宿主测试，证明后台循环实际领取；不模拟企业发布生效。

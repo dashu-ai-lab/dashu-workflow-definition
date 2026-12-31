@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"dashu-ai-workflow-definition/internal/domain"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
 )
 
 // Caller 只能由凭证验证端创建；稳定标识必须包含受信调用方及委托主体。

@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/application"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/bootstrap"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
 
-	"dashu-ai-workflow-definition/internal/application"
-	"dashu-ai-workflow-definition/internal/bootstrap"
-	"dashu-ai-workflow-definition/internal/domain"
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 type authority struct{}

@@ -7,13 +7,13 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/application"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
+
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
-
-	"dashu-ai-workflow-definition/internal/application"
-	"dashu-ai-workflow-definition/internal/domain"
 )
 
 var outboundParent = regexp.MustCompile(`^00-[a-f0-9]{32}-[a-f0-9]{16}-[a-f0-9]{2}$`)

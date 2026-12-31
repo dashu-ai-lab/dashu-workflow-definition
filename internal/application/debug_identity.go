@@ -3,7 +3,7 @@ package application
 import (
 	"context"
 
-	"dashu-ai-workflow-definition/internal/domain"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
 )
 
 // RequestIdentity 保存 HTTP 入口已从 TLS 和实际路由提取的认证材料。

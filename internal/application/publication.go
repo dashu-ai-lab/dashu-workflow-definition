@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"dashu-ai-workflow-definition/internal/domain"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
 )
 
 // Claim 是带租约的发布意图所有权；Epoch 防止过期进程覆盖随后确认结果。

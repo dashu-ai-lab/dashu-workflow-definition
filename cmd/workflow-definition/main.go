@@ -18,11 +18,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/bootstrap"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
-
-	"dashu-ai-workflow-definition/internal/bootstrap"
-	"dashu-ai-workflow-definition/internal/domain"
 )
 
 // deploymentAuthorities 只在部署构建显式接入真实拥有者时赋值。
@@ -58,27 +58,32 @@ func entry(args []string, env func(string) string, out, stderr io.Writer, factor
 		fmt.Fprintln(stderr, missingAuthorities)
 		return 1
 	}
-	c, err := readConfig(env)
+	c, err := Load(env)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 2
 	}
 	if check {
-		fmt.Fprintln(out, "静态配置校验通过；未连接权威，不代表已就绪")
+		fmt.Fprintln(out, "静态配置校验通过；未连接权威、不代表已就绪")
 		return 0
+	}
+	// production 先做权威与角色围栏强校验，通过才允许进入组合根装配。
+	if err = Validate(c, factory); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err = runProcess(ctx, c, factory, stderr); err != nil {
+	if err = assemble(ctx, c, factory, stderr); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
 	return 0
 }
 
-// readConfig 要求显式作用域和 TLS，不接受默认生产环境、匿名连接或明文监听。
+// Load 要求显式作用域和 TLS，不接受默认生产环境、匿名连接或明文监听。
 // 静态检查只读取部署提供的文件，不联网、不建立数据库连接或监听。
-func readConfig(env func(string) string) (config, error) {
+func Load(env func(string) string) (config, error) {
 	get := func(field string) string { return env(prefix + field) }
 	var c config
 	var err error
@@ -199,9 +204,9 @@ func safeScope(s string) bool {
 }
 func invalid(field string) error { return fmt.Errorf("配置无效：%s%s", prefix, field) }
 
-// runProcess 先装配真实权威、最小权限数据库及追踪，再启动宿主；缺一项均不监听。
+// assemble 先装配真实权威、最小权限数据库及追踪，再启动宿主；缺一项均不监听。
 // 进程仅使用运行角色，不执行迁移，不从 factory 接收数据库或监听配置。
-func runProcess(ctx context.Context, c config, factory authorityFactory, stderr io.Writer) error {
+func assemble(ctx context.Context, c config, factory authorityFactory, stderr io.Writer) error {
 	if factory == nil {
 		return missingAuthorities
 	}

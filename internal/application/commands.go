@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"dashu-ai-workflow-definition/internal/domain"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
 )
 
 const Base = "/internal/v1/workflow-definitions"

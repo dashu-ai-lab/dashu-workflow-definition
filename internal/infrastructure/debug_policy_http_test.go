@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"dashu-ai-workflow-definition/internal/application"
-	"dashu-ai-workflow-definition/internal/domain"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/application"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
 )
 
 type debugObjectCredentialFunc func(context.Context, string, domain.Scope, string, string, string) (string, error)

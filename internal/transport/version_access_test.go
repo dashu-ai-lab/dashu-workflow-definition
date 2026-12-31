@@ -6,8 +6,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"dashu-ai-workflow-definition/internal/application"
-	"dashu-ai-workflow-definition/internal/domain"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/application"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
 )
 
 // 只实现测试需要的读取；其它仓储方法被意外调用即失败。

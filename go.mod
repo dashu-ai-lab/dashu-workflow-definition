@@ -1,4 +1,4 @@
-module dashu-ai-workflow-definition
+module github.com/dashu-ai-lab/dashu-workflow-definition
 
 go 1.24.0
 

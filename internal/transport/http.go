@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"go.opentelemetry.io/otel/trace"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/application"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
 
-	"dashu-ai-workflow-definition/internal/application"
-	"dashu-ai-workflow-definition/internal/domain"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // Handler 使用独立游标签名密钥；同一部署的实例须使用相同密钥。

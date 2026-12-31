@@ -7,7 +7,7 @@ import (
 	"encoding/hex"
 	"net/http"
 
-	"dashu-ai-workflow-definition/internal/application"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/application"
 )
 
 // requestIdentity 只从实际 TLS 握手与 ServeMux 已匹配的路径提取事实。

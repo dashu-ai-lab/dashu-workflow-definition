@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"dashu-ai-workflow-definition/internal/domain"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
 )
 
 // ResourceCheckTarget 精确定位设计态引用；不包含「最新版本」解析、目录展示或执行权限。

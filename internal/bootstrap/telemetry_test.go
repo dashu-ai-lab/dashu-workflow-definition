@@ -5,6 +5,7 @@ import (
 	"crypto/x509"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,14 +13,39 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/application"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/bootstrap"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/infrastructure"
+
 	collector "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
-
-	"dashu-ai-workflow-definition/internal/application"
-	"dashu-ai-workflow-definition/internal/bootstrap"
-	"dashu-ai-workflow-definition/internal/infrastructure"
 )
+
+// 表驱动核对导出器入参围栏：非法端点与越界采样比例都在装配前按具名哨兵拒绝。
+// 断言拒绝后不产生 TracerProvider，避免失败后仍启动后台批次导出。
+func TestOTLPTracerEndpointRules(t *testing.T) {
+	cases := []struct {
+		name     string
+		endpoint string
+		ratio    float64
+	}{
+		{"明文端点", "http://collector/v1/traces", 1},
+		{"带查询参数", "https://collector/v1/traces?env=test", 1},
+		{"带用户身份", "https://user@collector/v1/traces", 1},
+		{"零采样比例", "https://collector/v1/traces", 0},
+		{"超界采样比例", "https://collector/v1/traces", 1.5},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tp, err := bootstrap.NewOTLPTracer(context.Background(), tc.endpoint, nil, tc.ratio)
+			if !errors.Is(err, domain.ErrInput) || tp != nil {
+				t.Fatal("非法导出器参数未按具名哨兵拒绝")
+			}
+		})
+	}
+}
 
 // 测试使用真实 HTTPS 上游和 OTLP protobuf 接收端，不使用内存 Span 导出器。
 func TestOTLPExport(t *testing.T) {

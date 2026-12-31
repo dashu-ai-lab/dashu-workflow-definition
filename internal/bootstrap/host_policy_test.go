@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"dashu-ai-workflow-definition/internal/domain"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
 )
 
 // addressOnlyListener 不绑定外部网卡，仅检查传输策略。真实 HTTP 监听在隔离宿主测试验证。

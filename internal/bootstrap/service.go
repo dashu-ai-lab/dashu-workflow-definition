@@ -17,12 +17,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"go.opentelemetry.io/otel/trace"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/application"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/infrastructure"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/transport"
 
-	"dashu-ai-workflow-definition/internal/application"
-	"dashu-ai-workflow-definition/internal/domain"
-	"dashu-ai-workflow-definition/internal/infrastructure"
-	"dashu-ai-workflow-definition/internal/transport"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // Runtime 区分 HTTP 调用入口与可由部署调度的发布恢复用例。

@@ -4,8 +4,8 @@ import (
 	"errors"
 	"net/http"
 
-	"dashu-ai-workflow-definition/internal/application"
-	"dashu-ai-workflow-definition/internal/domain"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/application"
+	"github.com/dashu-ai-lab/dashu-workflow-definition/internal/domain"
 )
 
 // command 集中处理写接口的通用头、严格解码和原回执响应。
